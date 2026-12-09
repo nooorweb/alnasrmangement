@@ -1,0 +1,49 @@
+import { useState } from 'react';
+import { api, money, today } from './api';
+import { Alert, Field, FormActions, Table, useRecords } from './ui';
+import ReceiptVoucher from './components/ReceiptVoucher';
+
+export function Fees(){
+  const [version,setVersion]=useState(0),[editing,setEditing]=useState(null),[paying,setPaying]=useState(null),[receipt,setReceipt]=useState(null),[key,setKey]=useState(''),[selectedEnrollment,setSelectedEnrollment]=useState('');
+  const [error,setError]=useState(''),[errors,setErrors]=useState({}),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  const fees=useRecords('fees',version),enrollments=useRecords('enrollments',version);
+  const selected=enrollments.data?.find(e=>String(e.id)===String(selectedEnrollment));
+  function startEdit(row){setEditing(row);setPaying(null);setReceipt(null);setError('');setErrors({});setMessage('');setSelectedEnrollment(row.enrollment_id || '');window.scrollTo({top:0,behavior:'smooth'});}
+  async function save(event){
+    event.preventDefault();setBusy(true);setError('');setErrors({});
+    const values=Object.fromEntries(new FormData(event.currentTarget));if(values.tuition_amount==='')values.tuition_amount=null;
+    try{await api('fees'+(editing.id?'/'+editing.id:''),{method:editing.id?'PUT':'POST',body:values});setEditing(null);setVersion(v=>v+1);setMessage('Bill saved.');}
+    catch(cause){setError(cause.message);setErrors(cause.fields || {});}finally{setBusy(false);}
+  }
+  async function pay(event){
+    event.preventDefault();setBusy(true);setError('');setErrors({});
+    try{const payment=await api('fees/'+paying.id+'/payments',{method:'POST',body:{...Object.fromEntries(new FormData(event.currentTarget)),request_key:key}});setReceipt(payment);setPaying(null);setVersion(v=>v+1);setMessage('Payment recorded.');}
+    catch(cause){setError(cause.message);setErrors(cause.fields || {});}finally{setBusy(false);}
+  }
+  return <><div className="page-heading no-print"><div><h1>Fees</h1><p>Course charges, admission, hostel costs and payments.</p></div><button className="primary" onClick={()=>startEdit({discount:'0'})}>Create bill</button></div><div className="no-print"><Alert error={error || fees.error || enrollments.error} message={message}/>
+    {editing&&<form className="panel form-grid" onSubmit={save} key={editing.id || 'new'}><h2 className="full-width">{editing.id?'Edit bill':'New bill'}</h2>
+      {!editing.id&&<><Field label="Approved enrollment" name="enrollment_id" errors={errors}><select name="enrollment_id" required value={selectedEnrollment} onChange={e=>setSelectedEnrollment(e.target.value)}><option value="">Choose enrollment</option>{enrollments.data?.filter(e=>['enrolled','completed'].includes(e.status)).map(e=><option key={e.id} value={e.id}>{e.student.full_name} · {e.course.name} · {e.reference}</option>)}</select></Field>
+      <Field label="Billing period" name="billing_period" errors={errors}><input name="billing_period" required key={selectedEnrollment} defaultValue={selected?.course.billing_basis==='monthly'?today().slice(0,7):selected?.course.billing_basis==='phase'?'phase-1':'package'} placeholder="YYYY-MM, package or phase-1"/></Field>
+      {selected&&<div className="fee-preview full-width"><strong>Current tuition: {money(selected.course.fee)}</strong><span>Admission: {money(selected.course.admission_fee)} · charged on the first bill only</span>{selected.course.fee_note&&<span>{selected.course.fee_note}</span>}</div>}</>}
+      <Field label={editing.id?'Tuition amount':'Tuition override (optional; required for later kids phases)'} name="tuition_amount" type="number" min="0" step="0.01" defaultValue={editing.tuition_amount ?? ''} required={!!editing.id} errors={errors}/>
+      {editing.id&&[['Admission','admission_amount'],['Food','food_amount'],['Rent','rent_amount']].map(([label,name])=><Field key={name} label={label} name={name} type="number" min="0" step="0.01" required defaultValue={editing[name]} errors={errors}/>)}
+      <Field label="Discount amount" name="discount" type="number" min="0" step="0.01" required defaultValue={editing.discount} errors={errors}/><FormActions busy={busy} cancel={()=>setEditing(null)}/>
+    </form>}
+    {paying&&<form className="panel form-grid" onSubmit={pay}><h2 className="full-width">Record payment · {paying.enrollment.student.full_name}</h2><p className="full-width">Remaining: <strong>{money(paying.remaining)}</strong></p>
+      <Field label="Amount paid" name="amount" type="number" min="0.01" max={paying.remaining} step="0.01" required defaultValue={paying.remaining} errors={errors}/>
+      <Field label="Payment date" name="payment_date" type="date" required defaultValue={today()} errors={errors}/>
+      <Field label="Payment method" name="method" errors={errors}><select name="method"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></Field><FormActions busy={busy} cancel={()=>setPaying(null)} label="Record payment"/>
+    </form>}
+    {fees.data?<Table columns={['Student / period','Course','Total','Paid','Remaining','Actions']} rows={fees.data} render={row=><tr key={row.id}><td><strong>{row.enrollment.student.full_name}</strong><small>{row.billing_period}</small></td><td>{row.course_name}</td><td>{money(row.total_amount)}</td><td>{money(row.paid)}</td><td>{money(row.remaining)}</td><td><div className="row-actions"><button onClick={()=>startEdit(row)}>Edit bill</button><button disabled={Number(row.remaining)<=0} onClick={()=>{setPaying(row);setEditing(null);setReceipt(null);setKey(crypto.randomUUID());setError('');setErrors({});window.scrollTo({top:0,behavior:'smooth'});}}>Record payment</button></div></td></tr>}/>:!fees.error&&<p role="status">Loading bills…</p>}
+  </div>{receipt&&<section className="receipt-preview"><div className="page-heading no-print"><h2>Payment receipt</h2><button className="primary" onClick={()=>window.print()}>Print receipt</button></div><ReceiptVoucher receipt={receipt}/></section>}</>;
+}
+export function Receipts(){
+  const records=useRecords('receipts'),[receipt,setReceipt]=useState(null);
+  return <><div className="page-heading no-print"><div><h1>Receipts</h1><p>Issued payment records, ready to print.</p></div></div><div className="no-print"><Alert error={records.error}/>{records.data?<Table columns={['Receipt','Student','Paid','Date','Actions']} rows={records.data} render={row=><tr key={row.id}><td>{row.receipt_number}</td><td>{row.receipt_snapshot.student_name}</td><td>{money(row.amount)}</td><td>{row.payment_date}</td><td><button onClick={()=>setReceipt(row)}>View receipt</button></td></tr>}/>:!records.error&&<p role="status">Loading receipts…</p>}</div>
+    {receipt&&<section className="receipt-preview"><div className="page-heading no-print"><h2>{receipt.receipt_number}</h2><button className="primary" onClick={()=>window.print()}>Print receipt</button></div><ReceiptVoucher receipt={receipt}/></section>}</>;
+}
+export function Hostel(){
+  const [version,setVersion]=useState(0),records=useRecords('hostel',version),[error,setError]=useState(''),[errors,setErrors]=useState({}),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  async function save(event){event.preventDefault();setBusy(true);setError('');setErrors({});try{await api('hostel',{method:'PUT',body:Object.fromEntries(new FormData(event.currentTarget))});setVersion(v=>v+1);setMessage('Hostel rates saved. Existing bills are unchanged.');}catch(cause){setError(cause.message);setErrors(cause.fields || {});}finally{setBusy(false);}}
+  return <><div className="page-heading"><div><h1>Hostel fees</h1><p>Keep food, rent and English classes separate.</p></div></div><Alert error={error || records.error} message={message}/>{records.data?<form className="panel form-grid" onSubmit={save} key={version}>{[['Monthly food','food_fee'],['Monthly rent','rent_fee'],['Monthly English classes','class_fee'],['One-time admission','admission_fee']].map(([label,name])=><Field key={name} label={label} name={name} type="number" min="0" step="0.01" required defaultValue={records.data[name]} errors={errors}/>)}<p className="full-width">New bills use these rates. The class amount is the hostel course’s fee, shared with the website.</p><FormActions busy={busy}/></form>:!records.error&&<p role="status">Loading hostel rates…</p>}</>;
+}

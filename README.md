@@ -1,0 +1,119 @@
+# Al-Nasr English Language Academy
+
+React staff dashboard + Laravel API + XAMPP MySQL. The existing public Next.js website remains in D:\Al Nasir. Both applications use this API and the same alnasr_academy database.
+
+## Local addresses
+
+- Public website: http://localhost:3000
+- Admin: http://localhost:8000/admin/
+- Laravel API: http://localhost:8000/api
+- XAMPP phpMyAdmin: http://localhost/phpmyadmin
+
+Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP configuration does not need to change.
+
+## Folder structure
+
+    alNasir mangment/
+      backend/
+        app/Http/Controllers/    Authentication, courses, students, enrollments, finance
+        app/Http/Middleware/     Active administrator check
+        app/Models/              Database records and relationships
+        app/Services/            Enrollment, billing and decimal money calculations
+        bootstrap/
+        config/
+        database/migrations/     Clean Al-Nasr schema
+        database/seeders/        Ten courses and hostel settings
+        public/admin/           Built React dashboard and logo
+        routes/                 Public catalog/application and protected admin API
+        storage/app/public/     Uploaded course images
+        tests/                  Backend feature tests
+        .env.example
+        artisan
+        composer.json
+        composer.lock
+        phpunit.xml
+      frontend/
+        public/logo.png
+        src/components/         Adapted layout and two-copy receipt
+        src/App.jsx             Login, dashboard and admin profile
+        src/Records.jsx         Courses, students and enrollments
+        src/Finance.jsx         Bills, payments, receipts and hostel rates
+        src/style.css
+        package.json
+        package-lock.json
+        vite.config.js
+      scripts/provision-local.php
+      tests/                    SQL import and browser checks
+      schema.sql
+      LOCAL-ADMIN.txt           Local-only generated credentials; never publish
+      README.md
+
+No old Git metadata, old credentials, old students or unrelated modules are included. The old source remains outside this folder at D:\alnasr-legacy-reference-20261209 for reference.
+
+## Fresh XAMPP setup
+
+1. Start MySQL in XAMPP. Copy this folder to C:\xampp\htdocs\alnasr if desired. The root .htaccess prevents Apache from exposing source/configuration files. Laravel is served separately with PHP 8.4.
+2. In backend, run composer install. Copy .env.example to .env only on a fresh installation; set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD. Generate a new application key with php artisan key:generate.
+3. Create database alnasr_academy in phpMyAdmin and import schema.sql into the empty database. It includes seeds and the matching Laravel migration record. Alternatively, create the empty database and run php artisan migrate --seed. Do not import the SQL into a database containing live records.
+4. Create your administrator with php artisan alnasr:admin. This asks for name, email and a password of at least 12 characters. There is no public signup or shared default password.
+5. The built admin is already in backend/public/admin. To rebuild it, run npm ci and npm run build in frontend.
+6. From backend, run C:\php84\php.exe artisan serve --host=127.0.0.1 --port=8000.
+7. In D:\Al Nasir, set ALNASR_API_URL=http://127.0.0.1:8000/api in .env.local, then run npm install, npm run build and npm start. The local API URL is also the development default.
+
+The existing local installation has its database and application key configured. Its generated administrator credentials are in LOCAL-ADMIN.txt. Change that password in My profile after signing in. SQL exports contain no administrator or authentication records.
+
+For frontend development, run npm run dev in frontend and open http://localhost:3001/admin/. Vite proxies API requests to port 8000. The normal built dashboard needs no Vite process.
+
+Laravel uses .env, not a plain-PHP config.php. Keep Laravel's web root at backend/public. Do not serve the backend source directory.
+
+## Courses and admissions
+
+The seed includes daily local classes, full-day local classes, hostel English study, 2/3/6-month online packages, kids English, female classes, Content Creation and IELTS.
+
+- Content Creation: 1 month, Rs. 10,000, online and physical, no extra admission fee.
+- IELTS: 45 days, Rs. 25,000, starts 1 January 2027, online and physical, no extra admission fee.
+- Unprovided schedules, start dates and seat limits remain blank and display as unannounced.
+- Kids English shows the published first-phase fee. Later phases require an explicitly entered confirmed amount.
+- Pending applications do not reserve seats. Approval checks the course's available capacity.
+- Records with linked financial history cannot be deleted; deactivate the course/student or cancel the enrollment instead.
+- Course images accept JPEG, PNG and WebP, up to 2 MB and 6000 × 6000 pixels.
+
+Use Courses to edit details and active status. Website course pages, fee displays and admission choices read the live API. Reload a page to see an admin change. No hardcoded price fallback is used if the API is unavailable.
+
+## Fees
+
+Approve an enrollment before creating a bill.
+
+- Monthly billing period: YYYY-MM, for example 2027-01.
+- Package billing period: package.
+- Kids billing period: phase-1 through phase-4. Enter a tuition override for a later phase after its fee is confirmed.
+- The first bill includes the course's admission charge; subsequent bills do not repeat it.
+- Hostel bills show class tuition, food and rent separately. Initial monthly amounts are Rs. 5,000, Rs. 15,000 and Rs. 3,000.
+- Hostel settings update food/rent and the hostel course's shared tuition/admission prices.
+- Set a fixed discount amount. Partial payments reduce the remaining balance; overpayments are rejected.
+- Bills can be edited provided their total stays above amounts already paid.
+- Payments are recorded once using a request key. Issued receipts preserve the amounts and balance at the time of payment.
+- Open Receipts, select a receipt and choose Print receipt. The print layout includes student and office copies.
+
+## Checks
+
+From backend:
+
+    php vendor/phpunit/phpunit/phpunit
+
+From the project root:
+
+    php tests/import-schema.php
+
+The import check creates a uniquely named temporary database, verifies schema/seed/migration compatibility and removes only that test database.
+
+The browser integration check requires Playwright and a headless Chromium/Edge executable. With the API and website running, set PLAYWRIGHT_MODULE to the installed Playwright module and run node tests/browser.cjs. It creates clearly marked QA records. Run node tests/concurrent-payments.cjs afterward to verify competing payments against MySQL, then php tests/cleanup-browser.php to remove those fixtures. The receipt test requires student and office copies to fit on one printed page.
+
+From D:\Al Nasir:
+
+    npm test
+    npm run build
+
+## Deployment boundary
+
+This installation is local. A public website cannot connect to your laptop's localhost API. For production, host Laravel with PHP 8.4 and a reachable MySQL database, set APP_URL and WEBSITE_URL, configure the website's server-only ALNASR_API_URL, and rebuild the admin. Keep the database credentials and Laravel .env on the backend only.

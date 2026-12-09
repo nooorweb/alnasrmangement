@@ -1,0 +1,14 @@
+backend/.env*
+!backend/.env.example
+backend/vendor/
+backend/storage/logs/*
+backend/storage/framework/
+backend/bootstrap/cache/*.php
+backend/.phpunit*
+backend/storage/app/public/courses/*
+frontend/node_modules/
+LOCAL-ADMIN.txt
+verification/
+*.log
+.impeccable/
+.taste-skill/

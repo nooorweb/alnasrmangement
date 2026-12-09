@@ -1,0 +1,172 @@
+<?php
+namespace Tests\Feature;
+use App\Models\Admin;
+use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Fee;
+use App\Models\Payment;
+use App\Models\Student;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class AcademyTest extends TestCase
+{
+    use RefreshDatabase;
+    private Admin $admin;
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        $this->admin = Admin::create(['name'=>'Test Administrator','email'=>'admin@example.test','password'=>'a-long-test-password']);
+    }
+    private function signIn(): void { $this->withToken($this->admin->createToken('test',['admin'])->plainTextToken); }
+    private function application(string $slug = 'hostel-english'): array
+    {
+        return ['full_name'=>'Test Student','phone'=>'+92 300 1234567','city'=>'Chakdara','mode'=>'physical','course_id'=>Course::where('slug',$slug)->firstOrFail()->id];
+    }
+    private function approved(string $slug = 'hostel-english'): Enrollment
+    {
+        $this->postJson('/api/enrollments',$this->application($slug))->assertCreated();
+        $enrollment = Enrollment::latest('id')->firstOrFail();
+        $enrollment->update(['status'=>'enrolled']);
+        return $enrollment;
+    }
+    public function test_real_login_uses_hashed_password_and_protects_management(): void
+    {
+        $this->assertTrue(password_verify('a-long-test-password',$this->admin->password));
+        $this->getJson('/api/admin/students')->assertUnauthorized();
+        $this->postJson('/api/auth/login',['email'=>$this->admin->email,'password'=>'wrong'])->assertUnprocessable();
+        $login = $this->postJson('/api/auth/login',['email'=>$this->admin->email,'password'=>'a-long-test-password'])->assertOk()->assertJsonStructure(['token','user'=>['name','email']])->json();
+        $this->withToken($login['token'])->getJson('/api/admin/profile')->assertOk()->assertJsonMissingPath('password');
+        $this->postJson('/api/auth/signup',[])->assertNotFound();
+    }
+    public function test_public_catalog_hides_inactive_courses(): void
+    {
+        Course::where('slug','ielts-preparation')->update(['is_active'=>false]);
+        $this->getJson('/api/courses')->assertOk()->assertJsonCount(9);
+        $this->getJson('/api/courses/ielts-preparation')->assertNotFound();
+    }
+    public function test_public_application_creates_pending_enrollment_and_never_trusts_prices(): void
+    {
+        $this->postJson('/api/enrollments',$this->application('content-creation-video-shooting-editing')+['fee'=>'1','discount'=>'9999'])->assertCreated()->assertJsonStructure(['reference'])->assertJsonMissingPath('student');
+        $this->assertSame(1,Student::count());
+        $this->assertSame('pending',Enrollment::first()->status);
+        $this->assertSame(0,Fee::count());
+        $this->postJson('/api/enrollments',$this->application()+['status'=>'enrolled'])->assertUnprocessable();
+        $data=$this->application('online-english-2-months');
+        $this->postJson('/api/enrollments',$data)->assertUnprocessable()->assertJsonValidationErrors('mode');
+    }
+    public function test_course_and_student_crud_and_image_upload(): void
+    {
+        $this->signIn();
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $data=['name'=>'Practice course','description'=>'A real description','fee'=>'999.50','admission_fee'=>'0','billing_basis'=>'package','mode'=>'both','seats'=>5,'is_active'=>true];
+        $course=$this->postJson('/api/admin/courses',$data)->assertOk()->json();
+        $this->putJson('/api/admin/courses/'.$course['id'],array_replace($data,['name'=>'Edited course','is_active'=>false]))->assertOk();
+        $this->getJson('/api/courses/'.$course['slug'])->assertNotFound();
+        $this->post('/api/admin/courses/'.$course['id'].'/image',['image'=>UploadedFile::fake()->image('course.jpg',300,200)],['Accept'=>'application/json'])->assertOk()->assertJsonStructure(['image_url']);
+        $student=$this->postJson('/api/admin/students',['full_name'=>'Another Student','phone'=>'03001234567','status'=>'active'])->assertCreated()->json();
+        $this->putJson('/api/admin/students/'.$student['id'],['full_name'=>'Updated Student','phone'=>'03001234567','status'=>'inactive'])->assertOk();
+        $this->deleteJson('/api/admin/students/'.$student['id'])->assertOk();
+        $this->deleteJson('/api/admin/courses/'.$course['id'])->assertOk();
+    }
+    public function test_capacity_is_enforced_on_confirmation_without_reserving_pending_seats(): void
+    {
+        $data=$this->application('content-creation-video-shooting-editing');
+        Course::find($data['course_id'])->update(['seats'=>1]);
+        $this->postJson('/api/enrollments',$data)->assertCreated();
+        $this->postJson('/api/enrollments',$data)->assertCreated();
+        $this->signIn();
+        $rows=Enrollment::all();
+        $body=['student_id'=>$rows[0]->student_id,'course_id'=>$data['course_id'],'mode'=>'physical','status'=>'enrolled'];
+        $this->putJson('/api/admin/enrollments/'.$rows[0]->id,$body)->assertOk();
+        $body['student_id']=$rows[1]->student_id;
+        $this->putJson('/api/admin/enrollments/'.$rows[1]->id,$body)->assertUnprocessable();
+        $this->postJson('/api/enrollments',$data)->assertUnprocessable();
+        $course=Course::find($data['course_id']);
+        $course->update(['seats'=>2]);
+        $this->putJson('/api/admin/enrollments/'.$rows[1]->id,$body)->assertOk();
+        $update=$course->fresh()->toArray();
+        $update['seats']=1;
+        $this->putJson('/api/admin/courses/'.$course->id,$update)->assertUnprocessable();
+        $this->assertSame(2,$course->fresh()->seats);
+    }
+    public function test_monthly_bills_separate_hostel_lines_charge_admission_once_and_keep_price_snapshots(): void
+    {
+        $enrollment=$this->approved();$this->signIn();
+        $first=$this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'2027-01','discount'=>'3000'])->assertCreated()->json();
+        $this->assertSame('35000.00',$first['total_amount']);
+        $this->assertSame('15000.00',$first['food_amount']);
+        $this->assertSame('3000.00',$first['rent_amount']);
+        $this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'2027-01','discount'=>'0'])->assertUnprocessable();
+        $enrollment->course->update(['fee'=>'5500']);
+        $next=$this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'2027-02','discount'=>'0'])->assertCreated()->json();
+        $this->assertSame('0.00',$next['admission_amount']);
+        $this->assertSame('23500.00',$next['total_amount']);
+        $this->assertSame('5000.00',Fee::find($first['id'])->tuition_amount);
+    }
+    public function test_partial_payments_retry_safely_and_receipts_retain_original_balances(): void
+    {
+        $enrollment=$this->approved();$this->signIn();
+        $fee=$this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'2027-01','discount'=>'3000'])->assertCreated()->json();
+        $payment=['amount'=>'10000','payment_date'=>'2027-01-01','method'=>'cash','request_key'=>(string)Str::uuid()];
+        $receipt=$this->postJson('/api/admin/fees/'.$fee['id'].'/payments',$payment)->assertCreated()->json();
+        $this->postJson('/api/admin/fees/'.$fee['id'].'/payments',$payment)->assertCreated();
+        $this->assertSame(1,Payment::count());
+        $payment['amount']='5000';$payment['request_key']=(string)Str::uuid();
+        $this->postJson('/api/admin/fees/'.$fee['id'].'/payments',$payment)->assertCreated();
+        $this->assertSame('20000.00',Fee::find($fee['id'])->remaining);
+        $this->assertSame('25000.00',Payment::find($receipt['id'])->receipt_snapshot['remaining']);
+        $edit=array_intersect_key($fee,array_flip(['tuition_amount','admission_amount','food_amount','rent_amount','discount']));
+        $edit['discount']='4000';
+        $this->putJson('/api/admin/fees/'.$fee['id'],$edit)->assertOk()->assertJsonPath('remaining','19000.00');
+        $this->assertSame('35000.00',Payment::find($receipt['id'])->receipt_snapshot['total_amount']);
+        $payment['amount']='20000';$payment['request_key']=(string)Str::uuid();
+        $this->postJson('/api/admin/fees/'.$fee['id'].'/payments',$payment)->assertUnprocessable();
+        $edit['discount']='999999';
+        $this->putJson('/api/admin/fees/'.$fee['id'],$edit)->assertUnprocessable();
+    }
+    public function test_new_courses_use_package_prices_without_admission_and_kids_later_phases_need_confirmed_prices(): void
+    {
+        $creator=$this->approved('content-creation-video-shooting-editing');$this->signIn();
+        $this->postJson('/api/admin/fees',['enrollment_id'=>$creator->id,'billing_period'=>'package','discount'=>'0'])->assertCreated()->assertJsonPath('total_amount','10000.00')->assertJsonPath('admission_amount','0.00');
+        $kids=$this->approved('kids-english');
+        $this->postJson('/api/admin/fees',['enrollment_id'=>$kids->id,'billing_period'=>'phase-2','discount'=>'0'])->assertUnprocessable();
+        $this->postJson('/api/admin/fees',['enrollment_id'=>$kids->id,'billing_period'=>'phase-2','tuition_amount'=>'12000','discount'=>'0'])->assertCreated()->assertJsonPath('tuition_amount','12000.00');
+    }
+    public function test_linked_history_is_not_destroyed_and_inactive_courses_can_be_cancelled(): void
+    {
+        $enrollment=$this->approved();$this->signIn();
+        $this->deleteJson('/api/admin/courses/'.$enrollment->course_id)->assertConflict();
+        $this->deleteJson('/api/admin/students/'.$enrollment->student_id)->assertConflict();
+        $this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'2027-01','discount'=>'0'])->assertCreated();
+        $this->deleteJson('/api/admin/enrollments/'.$enrollment->id)->assertConflict();
+        $enrollment->course->update(['is_active'=>false]);
+        $this->putJson('/api/admin/enrollments/'.$enrollment->id,['student_id'=>$enrollment->student_id,'course_id'=>$enrollment->course_id,'mode'=>'physical','status'=>'cancelled'])->assertOk();
+    }
+    public function test_hostel_settings_update_the_same_course_price_used_by_the_catalog(): void
+    {
+        $this->signIn();
+        $this->putJson('/api/admin/hostel',['food_fee'=>'16000','rent_fee'=>'3500','class_fee'=>'6000','admission_fee'=>'15000'])->assertOk();
+        $this->getJson('/api/courses/hostel-english')->assertOk()->assertJsonPath('fee','6000.00')->assertJsonPath('food_fee','16000.00')->assertJsonPath('rent_fee','3500.00');
+    }
+    public function test_profile_requires_current_password_and_changes_the_login_password(): void
+    {
+        $this->signIn();
+        $body=['name'=>'Updated Admin','email'=>'new@example.test','current_password'=>'wrong','password'=>'new-long-password','password_confirmation'=>'new-long-password'];
+        $this->putJson('/api/admin/profile',$body)->assertUnprocessable();
+        $body['current_password']='a-long-test-password';
+        $this->putJson('/api/admin/profile',$body)->assertOk()->assertJsonMissingPath('password');
+        $this->assertTrue(password_verify('new-long-password',$this->admin->fresh()->password));
+    }
+    public function test_numeric_json_payments_preserve_fractional_rupees(): void
+    {
+        $enrollment=$this->approved('content-creation-video-shooting-editing');$this->signIn();
+        $fee=$this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'package','discount'=>'0'])->assertCreated()->json();
+        $this->postJson('/api/admin/fees/'.$fee['id'].'/payments',['amount'=>999.99,'payment_date'=>'2027-01-01','method'=>'cash','request_key'=>(string)Str::uuid()])->assertCreated()->assertJsonPath('receipt_snapshot.paid_to_date','999.99')->assertJsonPath('receipt_snapshot.remaining','9000.01');
+        $this->assertSame('9000.01',Fee::find($fee['id'])->remaining);
+    }
+}

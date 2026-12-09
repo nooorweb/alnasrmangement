@@ -1,0 +1,104 @@
+[
+  {
+    "name": "Local English classes — daily session",
+    "slug": "daily-english",
+    "description": "Local students can choose one daily English session in the morning or afternoon.",
+    "schedule": "Morning or afternoon",
+    "fee": "2000",
+    "admission_fee": "15000",
+    "billing_basis": "monthly",
+    "mode": "physical"
+  },
+  {
+    "name": "Local English classes — full day",
+    "slug": "full-day-english",
+    "description": "Full-day English classes for local students, from morning to night.",
+    "schedule": "Morning to night",
+    "fee": "3000",
+    "admission_fee": "15000",
+    "billing_basis": "monthly",
+    "mode": "physical"
+  },
+  {
+    "name": "Hostel English study",
+    "slug": "hostel-english",
+    "description": "Live and learn in a 24-hour English-speaking environment in Chakdara. Food, hostel rent and English tuition are billed separately.",
+    "schedule": "24-hour hostel study environment",
+    "fee": "5000",
+    "admission_fee": "15000",
+    "billing_basis": "monthly",
+    "mode": "physical",
+    "is_hostel": true
+  },
+  {
+    "name": "Online English — 2 months",
+    "slug": "online-english-2-months",
+    "description": "Online English learning for students in different cities and countries who cannot physically attend the academy.",
+    "duration": "2 months",
+    "fee": "10000",
+    "admission_fee": "0",
+    "billing_basis": "package",
+    "mode": "online"
+  },
+  {
+    "name": "Online English — 3 months",
+    "slug": "online-english-3-months",
+    "description": "Online English learning for students in different cities and countries who cannot physically attend the academy.",
+    "duration": "3 months",
+    "fee": "15000",
+    "admission_fee": "0",
+    "billing_basis": "package",
+    "mode": "online"
+  },
+  {
+    "name": "Online English — 6 months",
+    "slug": "online-english-6-months",
+    "description": "Online English learning for students in different cities and countries who cannot physically attend the academy.",
+    "duration": "6 months",
+    "fee": "25000",
+    "admission_fee": "0",
+    "billing_basis": "package",
+    "mode": "online"
+  },
+  {
+    "name": "Kids English program",
+    "slug": "kids-english",
+    "description": "A one-year English course divided into four phases of three months each. The published first-phase fee is Rs. 10,000. Fees for phases 2, 3 and 4 will be announced.",
+    "duration": "1 year — four phases of 3 months",
+    "fee": "10000",
+    "fee_note": "First 3-month phase only. Later-phase fees are to be announced.",
+    "admission_fee": "0",
+    "billing_basis": "phase",
+    "mode": "physical"
+  },
+  {
+    "name": "Female students’ English classes",
+    "slug": "female-english",
+    "description": "Separate classes and proper learning arrangements for female students, with physical and online learning opportunities. Contact the academy for the applicable study option and fee.",
+    "fee": null,
+    "admission_fee": "0",
+    "billing_basis": "unannounced",
+    "mode": "both"
+  },
+  {
+    "name": "Content Creation, Video Shooting & Editing",
+    "slug": "content-creation-video-shooting-editing",
+    "duration": "1 month",
+    "fee": "10000",
+    "admission_fee": "0",
+    "billing_basis": "package",
+    "mode": "both",
+    "description": "Learn how to become a confident and skilled content creator. This one-month practical course is designed for beginners and aspiring social media creators who want to create engaging videos for platforms like Facebook, YouTube, Instagram and TikTok.\n\nWhat you will learn\n• Introduction to content creation\n• How to find creative video ideas\n• Scriptwriting and content planning\n• Mobile video shooting techniques\n• Camera angles, framing and lighting\n• How to record clear audio\n• Video editing using mobile applications\n• Adding captions, transitions and effects\n• Creating engaging reels and short videos\n• Social media content uploading and presentation\n• Building your personal brand as a content creator\n\nWho can join?\nBeginners interested in content creation, students and young entrepreneurs, social media enthusiasts, and anyone who wants to learn video shooting and editing.\n\nStart your journey as a content creator with practical skills and confidence!"
+  },
+  {
+    "name": "IELTS Preparation",
+    "slug": "ielts-preparation",
+    "duration": "45 days",
+    "fee": "25000",
+    "admission_fee": "0",
+    "billing_basis": "package",
+    "mode": "both",
+    "start_date": "2027-01-01",
+    "description": "Our 45-day IELTS preparation course is designed to help students develop the English language skills and exam techniques required for the IELTS test. The course focuses on all four modules, with guided practice, feedback and preparation strategies.\n\nListening\n• IELTS listening test format\n• Listening strategies and techniques\n• Practice with IELTS listening tests\n• Improving listening comprehension\n\nReading\n• Skimming and scanning techniques\n• Understanding different question types\n• Time management\n• Reading practice with IELTS materials\n\nWriting\n• Academic Task 1 and Task 2\n• General Training writing tasks\n• Essay structure and organization\n• Grammar, vocabulary and coherence\n• Writing practice and feedback\n\nSpeaking\n• IELTS Speaking Parts 1, 2 and 3\n• Fluency and pronunciation\n• Vocabulary development\n• Confidence-building activities\n• Mock speaking tests and feedback\n\nCourse highlights\nComplete IELTS module preparation, practical exercises and assignments, speaking practice sessions, writing guidance and feedback, mock tests and performance evaluation, exam strategies and time management.\n\nWho can join?\nStudents planning to study abroad, apply for international opportunities, or achieve their desired IELTS band score.\n\nStarting 1 January 2027, In Sha Allah.\nPrepare with confidence. Practice with dedication. Achieve your goals!"
+  }
+]
