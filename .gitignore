@@ -12,3 +12,6 @@ verification/
 *.log
 .impeccable/
 .taste-skill/
+.ssh/
+id_rsa
+id_rsa.*
