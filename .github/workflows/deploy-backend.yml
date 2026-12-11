@@ -1,0 +1,60 @@
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'scripts/deploy-cpanel-api.py'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check deployment credential
+        env:
+          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+        run: |
+          if [ -z "$CPANEL_API_TOKEN" ]; then
+            echo '::error::Add the CPANEL_API_TOKEN repository secret to enable deployment.'
+            exit 1
+          fi
+      - name: Check deployment client
+        run: |
+          bash -n backend/deploy.sh
+          python3 -B -m unittest discover -s tests -p 'test_*deploy*.py'
+      - name: Publish only backend files
+        id: publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin backend-deploy
+          deploy_dir="$RUNNER_TEMP/backend-deploy"
+          git worktree add --detach "$deploy_dir" origin/backend-deploy
+          git -C "$deploy_dir" rm -r --ignore-unmatch . >/dev/null
+          git archive HEAD:backend | tar -x -C "$deploy_dir"
+          git -C "$deploy_dir" add -A
+          if ! git -C "$deploy_dir" diff --cached --quiet; then
+            git -C "$deploy_dir" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Deploy backend from $GITHUB_SHA"
+          fi
+          git -C "$deploy_dir" push origin HEAD:backend-deploy
+          echo "commit=$(git -C "$deploy_dir" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Deploy through cPanel and wait for migrations
+        env:
+          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+          DEPLOY_COMMIT: ${{ steps.publish.outputs.commit }}
+        run: python3 scripts/deploy-cpanel-api.py

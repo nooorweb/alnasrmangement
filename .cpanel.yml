@@ -1,4 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/bash scripts/deploy-cpanel.sh
+    - /bin/bash backend/deploy.sh
