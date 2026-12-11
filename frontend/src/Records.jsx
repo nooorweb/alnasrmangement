@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, money } from './api';
 import { Alert, Field, FormActions, Table, useRecords } from './ui';
 
@@ -16,6 +17,10 @@ function useEditor(resource) {
 const initialCourse={name:'',description:'',duration:'',schedule:'',fee:'',admission_fee:'0',billing_basis:'monthly',fee_note:'',seats:'',mode:'physical',start_date:'',is_active:true};
 export function Courses() {
   const editor=useEditor('courses');
+  const enrollments=useRecords('enrollments',editor.version);
+  const [viewingCourse,setViewingCourse]=useState(null);
+  const selectedCourse=editor.records.data?.find(course=>String(course.id)===String(viewingCourse));
+  const courseEnrollments=enrollments.data?.filter(row=>String(row.course_id)===String(viewingCourse)&&['enrolled','completed'].includes(row.status)) || [];
   async function submit(event) {
     event.preventDefault(); editor.setBusy(true);editor.setError('');editor.setErrors({});
     const form=event.currentTarget, values=Object.fromEntries(new FormData(form)), image=values.image;
@@ -46,11 +51,18 @@ export function Courses() {
       <Field label="Description and course content" name="description" className="full-width" errors={editor.errors}><textarea name="description" rows="9" required defaultValue={editor.editing.description}/></Field>
       <FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data ? <Table columns={['Course','Fee','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.name}</strong><small>{row.duration || 'Duration unannounced'}</small></td><td>{money(row.fee)}<small>{row.billing_basis}</small></td><td>{row.mode}</td><td><span className={'badge '+(row.is_active?'active':'')}>{row.is_active?'Active':'Inactive'}</span></td><td><div className="row-actions"><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading courses…</p>}
+    {editor.records.data ? <Table columns={['Course','Fee','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.name}</strong><small>{row.duration || 'Duration unannounced'}</small></td><td>{money(row.fee)}<small>{row.billing_basis}</small></td><td>{row.mode}</td><td><span className={'badge '+(row.is_active?'active':'')}>{row.is_active?'Active':'Inactive'}</span></td><td><div className="row-actions">{row.is_active&&<Link className="button primary" to={`/enrollments?course_id=${row.id}`}>Enroll student</Link>}<button onClick={()=>setViewingCourse(row.id)}>View students</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading courses…</p>}
+    {viewingCourse && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedCourse?.name || 'Course'} · enrolled students</h2><p>Students currently enrolled in or who completed this course.</p></div><button onClick={()=>setViewingCourse(null)}>Close</button></div>
+      <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Student','Contact','Enrollment','Status']} rows={courseEnrollments} empty="No enrolled students for this course." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.student.city}</small></td><td>{row.student.phone}<small>{row.student.email}</small></td><td>{row.reference}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
+    </section>}
   </>;
 }
 export function Students() {
   const editor=useEditor('students');
+  const enrollments=useRecords('enrollments',editor.version);
+  const [viewingStudent,setViewingStudent]=useState(null);
+  const selectedStudent=editor.records.data?.find(student=>String(student.id)===String(viewingStudent));
+  const studentEnrollments=enrollments.data?.filter(row=>String(row.student_id)===String(viewingStudent)) || [];
   async function submit(event){
     event.preventDefault();editor.setBusy(true);editor.setError('');editor.setErrors({});
     try{await api('students'+(editor.editing.id?'/'+editor.editing.id:''),{method:editor.editing.id?'PUT':'POST',body:Object.fromEntries(new FormData(event.currentTarget))});editor.done('Student saved.');}
@@ -61,14 +73,28 @@ export function Students() {
       {[['Full name','full_name',true],["Father / guardian name",'father_name'],['Phone','phone',true],['Email','email'],['City / country','city'],['Address','address']].map(([label,key,required])=><Field key={key} label={label} name={key} type={key==='email'?'email':'text'} required={required} defaultValue={editor.editing[key] || ''} errors={editor.errors}/>)}
       <Field label="Status" name="status" errors={editor.errors}><select name="status" defaultValue={editor.editing.status}><option>active</option><option>inactive</option></select></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data ? <Table columns={['Student','Contact','Enrollments','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row.enrollments_count}</td><td>{row.status}</td><td><div className="row-actions"><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading students…</p>}
+    {editor.records.data ? <Table columns={['Student','Contact','Enrollments','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row.enrollments_count}</td><td>{row.status}</td><td><div className="row-actions">{row.status==='active'&&<Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>View courses</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading students…</p>}
+    {viewingStudent && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedStudent?.full_name || 'Student'} · courses</h2><p>Current and past course enrollments.</p></div><button onClick={()=>setViewingStudent(null)}>Close</button></div>
+      <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Course','Reference','Mode','Start date','Status']} rows={studentEnrollments} empty="This student has no course enrollments." render={row=><tr key={row.id}><td><strong>{row.course.name}</strong></td><td>{row.reference}</td><td>{row.mode}</td><td>{row.start_date || '—'}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
+    </section>}
   </>;
 }
 export function Enrollments(){
   const editor=useEditor('enrollments'),students=useRecords('students',editor.version),courses=useRecords('courses',editor.version);
+  const [searchParams,setSearchParams]=useSearchParams();
+  const studentPrefill=searchParams.get('student_id'),coursePrefill=searchParams.get('course_id');
   const [selectedCourse,setSelectedCourse]=useState('');
+  const [selectedStudent,setSelectedStudent]=useState('');
   const course=courses.data?.find(c=>String(c.id)===String(selectedCourse));
-  function edit(row){setSelectedCourse(row.course_id || '');editor.edit(row);}
+  function edit(row){setSelectedCourse(row.course_id || '');setSelectedStudent(row.student_id ? String(row.student_id) : '');editor.edit(row);}
+  useEffect(()=>{
+    if((!studentPrefill&&!coursePrefill)||!students.data||!courses.data)return;
+    const student=students.data.find(row=>String(row.id)===String(studentPrefill));
+    const selectedCourse=courses.data.find(row=>String(row.id)===String(coursePrefill));
+    if((studentPrefill&&!student)||(coursePrefill&&!selectedCourse)){setSearchParams({}, {replace:true});return;}
+    edit({student_id:student?.id || '',course_id:selectedCourse?.id || '',status:'pending',mode:selectedCourse?.mode==='online'?'online':'physical'});
+    setSearchParams({}, {replace:true});
+  },[studentPrefill,coursePrefill,students.data,courses.data]);
   async function submit(event){
     event.preventDefault();editor.setBusy(true);editor.setError('');editor.setErrors({});
     const values=Object.fromEntries(new FormData(event.currentTarget));if(!values.start_date)values.start_date=null;
@@ -77,7 +103,7 @@ export function Enrollments(){
   }
   return <><div className="page-heading"><div><h1>Enrollments</h1><p>Review applications and confirm the student’s course.</p></div><button className="primary" onClick={()=>edit({status:'pending',mode:'physical'})}>Add enrollment</button></div><Alert error={editor.error || editor.records.error || students.error || courses.error} message={editor.message}/>
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}><h2 className="full-width">{editor.editing.id?'Edit enrollment':'New enrollment'}</h2>
-      <Field label="Student" name="student_id" errors={editor.errors}><select name="student_id" required defaultValue={editor.editing.student_id || ''}><option value="">Choose a student</option>{students.data?.map(s=><option value={s.id} key={s.id}>{s.full_name} · {s.phone}</option>)}</select></Field>
+      <Field label="Student" name="student_id" errors={editor.errors}><select name="student_id" required value={selectedStudent} onChange={event=>setSelectedStudent(event.target.value)}><option value="">Choose a student</option>{students.data?.map(s=><option value={s.id} key={s.id}>{s.full_name} · {s.phone}</option>)}</select></Field>
       <Field label="Course" name="course_id" errors={editor.errors}><select name="course_id" required value={selectedCourse} onChange={e=>setSelectedCourse(e.target.value)}><option value="">Choose a course</option>{courses.data?.filter(c=>c.is_active || c.id===editor.editing.course_id).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
       <Field label="Delivery mode" name="mode" errors={editor.errors}><select name="mode" key={selectedCourse} defaultValue={course?.mode==='online'?'online':editor.editing.mode || 'physical'}>{(!course || course.mode!=='online')&&<option value="physical">Physical</option>}{(!course || course.mode!=='physical')&&<option value="online">Online</option>}</select></Field>
       <Field label="Status" name="status" errors={editor.errors}><select name="status" defaultValue={editor.editing.status}>{['pending','enrolled','completed','cancelled'].map(s=><option key={s}>{s}</option>)}</select></Field>
