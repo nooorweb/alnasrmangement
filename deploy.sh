@@ -14,6 +14,9 @@ composer_bin="$(command -v composer || true)"
 if [[ -z "$composer_bin" && -f /opt/cpanel/composer/bin/composer ]]; then
     composer_bin=/opt/cpanel/composer/bin/composer
 fi
+if [[ -z "$composer_bin" && -f "$HOME/composer.phar" ]]; then
+    composer_bin="$HOME/composer.phar"
+fi
 if [[ -z "$composer_bin" ]]; then
     echo 'Composer is unavailable; ask hosting support for its path or upload production vendor dependencies.' >&2
     test -f vendor/autoload.php || exit 1
@@ -25,3 +28,4 @@ fi
 mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data \
     storage/framework/sessions storage/framework/views storage/logs
 "$php_bin" artisan config:clear
+"$php_bin" artisan migrate --force --no-interaction
