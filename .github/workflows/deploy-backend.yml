@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
+      - 'scripts/cpanel-php84.htaccess'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 
@@ -38,6 +39,7 @@ jobs:
           git worktree add --detach "$deploy_dir" origin/backend-deploy
           git -C "$deploy_dir" rm -r --ignore-unmatch . >/dev/null
           git archive HEAD:backend | tar -x -C "$deploy_dir"
+          cat scripts/cpanel-php84.htaccess >> "$deploy_dir/public/.htaccess"
           git -C "$deploy_dir" add -A
           if ! git -C "$deploy_dir" diff --cached --quiet; then
             git -C "$deploy_dir" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Deploy backend from $GITHUB_SHA"
