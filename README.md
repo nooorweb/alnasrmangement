@@ -122,17 +122,22 @@ This installation is local. A public website cannot connect to your laptop's loc
 
 The production repository is `/home4/globala6/api.alnasrenglishacademy.com/app`, checked out on `backend-deploy`. The API domain document root must be `/home4/globala6/api.alnasrenglishacademy.com/app/public`, using PHP 8.4. Only `public/` is served; `.env`, application code and `.git` stay outside the document root.
 
-Push backend changes to `main` in `https://github.com/nooorweb/alnasrmangement.git`. The Deploy backend GitHub Actions workflow publishes only the tracked contents of `backend/` to `backend-deploy`, then uses cPanel UAPI to pull that branch and run `.cpanel.yml`. It waits for the requested commit and the deployment task to succeed. Frontend-only pushes do not deploy the backend. The workflow can also be started manually from GitHub Actions on `main`.
+Push backend changes to `main` in `https://github.com/nooorweb/alnasrmangement.git`. The Deploy backend GitHub Actions workflow tests the deployment scripts and publishes only the tracked contents of `backend/` to `backend-deploy`. It does not report production deployment success: the server cron job applies the branch and runs migrations. Frontend-only pushes do not deploy the backend. No SSH key, database password, or cPanel API token is stored in GitHub Actions. The workflow uses GitHub's repository-scoped token to update the deployment branch.
 
-One-time activation:
+One-time hosting setup:
 
-1. In cPanel > Manage API Tokens, create a token for `globala6`. Keep it private.
-2. In GitHub > repository Settings > Secrets and variables > Actions, create repository secret `CPANEL_API_TOKEN` with that token. Never commit it or the production database password.
-3. Create a new empty MySQL database and user in cPanel Database Wizard, with all privileges on that database. Create `.env` inside the production repository from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://api.alnasrenglishacademy.com`, `WEBSITE_URL=https://alnasrenglishacademy.com`, a fresh `APP_KEY`, and production MySQL credentials. The server `.env` should have permission 600 and is ignored by Git. Preserve an existing application key on later deployments.
-4. Run Deploy backend from GitHub Actions, or push a backend change to `main`. The host must allow cPanel deployment tasks and outbound HTTPS to Composer and package repositories. SSH shell access is not required by this workflow.
+1. Create a new empty MySQL database and user in cPanel Database Wizard, with all privileges on that database. Create `.env` inside the production repository from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://api.alnasrenglishacademy.com`, `WEBSITE_URL=https://alnasrenglishacademy.com`, a fresh `APP_KEY`, and production MySQL credentials. Give `.env` permission 600; it is ignored by Git. Preserve the existing application key on later deployments.
+2. Open cPanel > Git Version Control > Manage > Pull or Deploy > Update from Remote once to obtain `sync.sh` on `backend-deploy`.
+3. Open cPanel > Cron Jobs, select every five minutes (`*/5 * * * *`), and add this command:
 
-`backend/deploy.sh` serializes deployments using a server-side lock, locates PHP 8.4 and Composer (or downloads the official installer with SHA-384 verification), installs locked production dependencies, clears old configuration, and runs `artisan migrate --force` followed by `artisan migrate:status`. Existing `.env`, vendor dependencies, uploads and runtime files are ignored by Git. Migrations run only after dependency installation succeeds; failures stop deployment and appear in the cPanel deployment log. A queued task alone is not reported as a successful deployment.
+       /bin/bash /home4/globala6/api.alnasrenglishacademy.com/app/sync.sh >> /home4/globala6/alnasr-deploy.log 2>&1
+
+The host must allow Cron Jobs and outbound HTTPS to GitHub, Composer and package repositories. SSH terminal access is not needed. Check `/home4/globala6/alnasr-deploy.log` after the first scheduled run; do not treat GitHub's branch-publication success as proof that production migrations ran.
+
+`backend/sync.sh` serializes scheduled runs, fetches the backend-only branch, permits only fast-forward updates and runs `deploy.sh` when the commit differs from the last successful deployment. It records success only after the deployment script exits successfully. An unchanged successful commit is skipped; a failed deployment is retried on the next cron run. For a manual retry of an already successful commit, use cPanel's Deploy HEAD Commit button.
+
+`backend/deploy.sh` serializes deployments, locates PHP 8.4 and Composer (or downloads the official installer with SHA-384 verification), installs locked production dependencies, clears old configuration, and runs `artisan migrate --force` followed by `artisan migrate:status`. Existing `.env`, dependencies, uploads and runtime files are ignored by Git. Migrations run only after dependency installation succeeds; failures stop deployment and are logged outside the public directory.
 
 Database changes must be committed as Laravel migrations. Deployments never run `migrate:fresh`, rollback, seeders, or SQL imports. Review schema changes and back up live data before deploying destructive migrations. Do not import `schema.sql` when using migrations. Initial course seeding and production administrator creation are separate setup tasks.
 
-For manual deployment, cPanel > Git Version Control > Manage > Pull or Deploy > Update from Remote > Deploy HEAD Commit runs the same backend script. Check `/up`, `/api/health`, `/api/courses`, and `/admin/` afterward. The public website's server-only API URL is `https://api.alnasrenglishacademy.com/api`; configure and deploy that website separately.
+Manual deployment remains available through cPanel > Git Version Control > Manage > Pull or Deploy > Update from Remote > Deploy HEAD Commit. Check `/up`, `/api/health`, `/api/courses`, and `/admin/` afterward. The public website's server-only API URL is `https://api.alnasrenglishacademy.com/api`; configure and deploy that website separately.
