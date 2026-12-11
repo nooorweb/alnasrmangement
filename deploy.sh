@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+exec 9>"$HOME/.alnasr-deploy.lock"
+flock -w 600 9
 php_bin=/opt/cpanel/ea-php84/root/usr/bin/php
 if [[ ! -x "$php_bin" ]]; then
     echo 'PHP 8.4 executable is missing; ask hosting support for its path.' >&2
@@ -17,7 +19,7 @@ fi
 if [[ -z "$composer_bin" && -f "$HOME/composer.phar" ]] && "$php_bin" "$HOME/composer.phar" --version >/dev/null 2>&1; then
     composer_bin="$HOME/composer.phar"
 fi
-if [[ -z "$composer_bin" && ! -f vendor/autoload.php ]]; then
+if [[ -z "$composer_bin" ]]; then
     composer_setup="$(mktemp)"
     trap 'rm -f -- "$composer_setup"' EXIT
     "$php_bin" -r '
@@ -43,3 +45,4 @@ mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data
     storage/framework/sessions storage/framework/views storage/logs
 "$php_bin" artisan config:clear
 "$php_bin" artisan migrate --force --no-interaction
+"$php_bin" artisan migrate:status --no-interaction
