@@ -1,8 +1,8 @@
 import { cloneElement, useEffect, useState } from 'react';
 import { api } from './api';
-export function useRecords(path, version = 0) {
+export function useRecords(path, version = 0, enabled = true) {
   const [data,setData] = useState(null), [error,setError] = useState('');
-  useEffect(() => { let alive = true; setError(''); setData(null); api(path).then(result => { if (alive) setData(result); }).catch(cause => { if (alive) setError(cause.message); }); return () => { alive = false; }; },[path,version]);
+  useEffect(() => { let alive = true; setError(''); setData(null); if (!enabled) return () => { alive = false; }; api(path).then(result => { if (alive) setData(result); }).catch(cause => { if (alive) setError(cause.message); }); return () => { alive = false; }; },[path,version,enabled]);
   return { data,error };
 }
 export function Field({ label, name, errors = {}, children, ...props }) {

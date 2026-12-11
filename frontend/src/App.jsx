@@ -6,6 +6,7 @@ import { previewUser } from './preview';
 import { Alert, Field, FormActions, useRecords } from './ui';
 import { Courses, Students, Enrollments } from './Records';
 import { Fees, Receipts, Hostel } from './Finance';
+import Certificates from './Certificates';
 
 export default function App() {
   const [user,setUser] = useState(PREVIEW_MODE ? previewUser : null), [loading,setLoading] = useState(!PREVIEW_MODE);
@@ -30,6 +31,7 @@ export default function App() {
     <Route path="/" element={<Dashboard/>}/><Route path="/courses" element={<Courses/>}/>
     <Route path="/students" element={<Students/>}/><Route path="/enrollments" element={<Enrollments/>}/>
     <Route path="/fees" element={<Fees/>}/><Route path="/receipts" element={<Receipts/>}/>
+    <Route path="/certificates" element={<Certificates/>}/><Route path="/certificates/generated" element={<Navigate to="/certificates" replace/>}/>
     <Route path="/hostel" element={<Hostel/>}/><Route path="/profile" element={<Profile user={user} setUser={setUser}/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></Layout>;
