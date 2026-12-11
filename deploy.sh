@@ -14,7 +14,7 @@ composer_bin="$(command -v composer || true)"
 if [[ -z "$composer_bin" && -f /opt/cpanel/composer/bin/composer ]]; then
     composer_bin=/opt/cpanel/composer/bin/composer
 fi
-if [[ -z "$composer_bin" && -f "$HOME/composer.phar" ]]; then
+if [[ -z "$composer_bin" && -f "$HOME/composer.phar" ]] && "$php_bin" "$HOME/composer.phar" --version >/dev/null 2>&1; then
     composer_bin="$HOME/composer.phar"
 fi
 if [[ -z "$composer_bin" && ! -f vendor/autoload.php ]]; then
