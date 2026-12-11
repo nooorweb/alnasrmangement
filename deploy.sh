@@ -39,10 +39,12 @@ if [[ -z "$composer_bin" ]]; then
 else
     mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data \
         storage/framework/sessions storage/framework/views storage/logs
-    "$php_bin" "$composer_bin" install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+    "$php_bin" "$composer_bin" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-scripts
 fi
 mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data \
     storage/framework/sessions storage/framework/views storage/logs
+# Run Artisan directly because shared hosting disables Composer subprocesses.
+"$php_bin" artisan package:discover --no-interaction
 "$php_bin" artisan config:clear
 "$php_bin" artisan migrate --force --no-interaction
 "$php_bin" artisan migrate:status --no-interaction
