@@ -17,6 +17,20 @@ fi
 if [[ -z "$composer_bin" && -f "$HOME/composer.phar" ]]; then
     composer_bin="$HOME/composer.phar"
 fi
+if [[ -z "$composer_bin" && ! -f vendor/autoload.php ]]; then
+    composer_setup="$(mktemp)"
+    trap 'rm -f -- "$composer_setup"' EXIT
+    "$php_bin" -r '
+        $signature = file_get_contents("https://composer.github.io/installer.sig");
+        $installer = file_get_contents("https://getcomposer.org/installer");
+        if ($signature === false || $installer === false || !hash_equals(trim($signature), hash("sha384", $installer))) {
+            fwrite(STDERR, "Composer installer verification failed.\n"); exit(1);
+        }
+        if (file_put_contents($argv[1], $installer) !== strlen($installer)) { exit(1); }
+    ' "$composer_setup"
+    "$php_bin" "$composer_setup" --install-dir="$HOME" --filename=composer.phar --quiet
+    composer_bin="$HOME/composer.phar"
+fi
 if [[ -z "$composer_bin" ]]; then
     echo 'Composer is unavailable; ask hosting support for its path or upload production vendor dependencies.' >&2
     test -f vendor/autoload.php || exit 1
