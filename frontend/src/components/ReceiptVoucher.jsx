@@ -3,7 +3,7 @@ import '../styles/documents.css';
 export default function ReceiptVoucher({ receipt }) {
   const snapshot = receipt.receipt_snapshot;
   return <div className="voucher-sheet">{['Student copy','Office copy'].map(copy => <article className="voucher" key={copy}>
-    <header className="voucher-brand"><img src="/admin/logo.png" width="108" height="72" alt="Al-Nasr academy"/><h3>Fee payment receipt</h3><span>{snapshot.academy}</span></header>
+    <header className="voucher-brand"><img src={import.meta.env.BASE_URL + 'logo.png'} width="108" height="72" alt="Al-Nasr academy"/><h3>Fee payment receipt</h3><span>{snapshot.academy}</span></header>
     <div className="voucher-content">
       <div className="voucher-serial"><span>{copy}</span><strong>{receipt.receipt_number}</strong></div>
       <dl className="voucher-details"><div className="voucher-wide"><dt>Student</dt><dd>{snapshot.student_name}</dd></div><div><dt>Enrollment</dt><dd>{snapshot.enrollment_reference}</dd></div><div><dt>Payment date</dt><dd>{receipt.payment_date}</dd></div><div className="voucher-wide"><dt>Course</dt><dd>{snapshot.course_name}</dd></div><div><dt>Period</dt><dd>{snapshot.billing_period}</dd></div><div><dt>Method</dt><dd>{receipt.method.replaceAll('_',' ')}</dd></div></dl>

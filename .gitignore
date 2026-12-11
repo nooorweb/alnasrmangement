@@ -7,6 +7,9 @@ backend/bootstrap/cache/*.php
 backend/.phpunit*
 backend/storage/app/public/courses/*
 frontend/node_modules/
+frontend/dist/
+frontend/.env*
+!frontend/.env.example
 LOCAL-ADMIN.txt
 verification/
 *.log

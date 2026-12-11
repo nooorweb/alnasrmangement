@@ -56,13 +56,13 @@ No old Git metadata, old credentials, old students or unrelated modules are incl
 2. In backend, run composer install. Copy .env.example to .env only on a fresh installation; set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD. Generate a new application key with php artisan key:generate.
 3. Create database alnasr_academy in phpMyAdmin and import schema.sql into the empty database. It includes seeds and the matching Laravel migration record. Alternatively, create the empty database and run php artisan migrate --seed. Do not import the SQL into a database containing live records.
 4. Create your administrator with php artisan alnasr:admin. This asks for name, email and a password of at least 12 characters. There is no public signup or shared default password.
-5. The built admin is already in backend/public/admin. To rebuild it, run npm ci and npm run build in frontend.
+5. The built admin is already in backend/public/admin. To rebuild it, run npm ci and npm run build:laravel in frontend.
 6. From backend, run C:\php84\php.exe artisan serve --host=127.0.0.1 --port=8000.
 7. In D:\Al Nasir, set ALNASR_API_URL=http://127.0.0.1:8000/api in .env.local, then run npm install, npm run build and npm start. The local API URL is also the development default.
 
 The existing local installation has its database and application key configured. Its generated administrator credentials are in LOCAL-ADMIN.txt. Change that password in My profile after signing in. SQL exports contain no administrator or authentication records.
 
-For frontend development, run npm run dev in frontend and open http://localhost:3001/admin/. Vite proxies API requests to port 8000. The normal built dashboard needs no Vite process.
+For frontend development, run npm run dev in frontend and open http://localhost:3001/. Vite proxies API requests to port 8000. The normal built dashboard needs no Vite process.
 
 Laravel uses .env, not a plain-PHP config.php. Keep Laravel's web root at backend/public. Do not serve the backend source directory.
 
@@ -118,6 +118,17 @@ From D:\Al Nasir:
 
 This installation is local. A public website cannot connect to your laptop's localhost API. For production, host Laravel with PHP 8.4 and a reachable MySQL database, set APP_URL and WEBSITE_URL, configure the website's server-only ALNASR_API_URL, and rebuild the admin. Keep the database credentials and Laravel .env on the backend only.
 
+## Vercel admin frontend
+
+Import `nooorweb/alnasrmangement` into Vercel, use production branch `main`, and leave Root Directory at the repository root (`.`). The root `vercel.json` installs and builds `frontend/`, publishes `frontend/dist`, and serves React routes on reload. The Vercel admin is served at `/`.
+
+Add `VITE_API_URL=/api` in Vercel Environment Variables for the desired environments, then redeploy. Vercel proxies `/api/*` and `/media/*` to `https://api.alnasrenglishacademy.com`, so browser requests stay on the admin origin and do not require a new backend CORS origin. `VITE_WEBSITE_URL=https://alnasrenglishacademy.com` is optional and controls the View website link. Do not add database credentials, application keys, or SSH passwords to Vercel; Vite variables are public browser configuration.
+
+The build command fixes the frontend base path at `/` and output at `dist`; no `VITE_BASE_PATH` or `VITE_OUT_DIR` values are needed on Vercel. Frontend-only commits redeploy the Vercel project when Git integration is enabled. Backend changes continue through the separate `backend-deploy` workflow and cPanel setup.
+
+For local frontend development, copy `frontend/.env.example` to `frontend/.env`, run `npm ci` and `npm run dev` in `frontend`, and open `http://localhost:3001/`. The Vite server proxies API calls to local Laravel on port 8000. Run `npm test` for the API client regression check and `npm run build` for a standalone build. Use `npm run build:laravel` when intentionally updating the dashboard bundled at `backend/public/admin`; that build uses `/admin/` for both routing and logos.
+
+The backend must have successful migrations and a production administrator account before live login and admin records can work. A frontend build does not create database tables or provision administrators.
 ## cPanel Git deployment
 
 The production repository is `/home4/globala6/api.alnasrenglishacademy.com/app`, checked out on `backend-deploy`. The API domain document root must be `/home4/globala6/api.alnasrenglishacademy.com/app/public`, using PHP 8.4. Only `public/` is served; `.env`, application code and `.git` stay outside the document root.

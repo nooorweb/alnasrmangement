@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci --prefix frontend",
+  "buildCommand": "npm test --prefix frontend && npm run build --prefix frontend -- --base=/ --outDir=dist",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://api.alnasrenglishacademy.com/api/:path*" },
+    { "source": "/media/:path*", "destination": "https://api.alnasrenglishacademy.com/media/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

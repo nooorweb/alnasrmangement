@@ -8,15 +8,21 @@ import { Fees, Receipts, Hostel } from './Finance';
 
 export default function App() {
   const [user,setUser] = useState(null), [loading,setLoading] = useState(true);
-  const clear = () => { sessionStorage.removeItem('alnasr.token'); setUser(null); };
+  const [sessionError,setSessionError] = useState(''), [attempt,setAttempt] = useState(0);
+  const clear = () => { sessionStorage.removeItem('alnasr.token'); setUser(null); setSessionError(''); };
   useEffect(() => {
-    if (sessionStorage.getItem('alnasr.token')) api('profile').then(setUser).catch(clear).finally(() => setLoading(false));
+    let active = true;
+    setSessionError(''); setLoading(true);
+    if (sessionStorage.getItem('alnasr.token')) api('profile').then(data => { if (active) setUser(data); }).catch(cause => {
+      if (active) { if (cause.status === 401) clear(); else setSessionError(cause.message); }
+    }).finally(() => { if (active) setLoading(false); });
     else setLoading(false);
     window.addEventListener('alnasr-signout',clear);
-    return () => window.removeEventListener('alnasr-signout',clear);
-  },[]);
-  async function logout() { try { await api('logout',{method:'POST'}); } finally { clear(); } }
+    return () => { active = false; window.removeEventListener('alnasr-signout',clear); };
+  },[attempt]);
+  async function logout() { try { await api('logout',{method:'POST'}); } catch { /* Local sign-out remains available during an outage. */ } finally { clear(); } }
   if (loading) return <p className="loading" role="status">Opening Al-Nasr administration…</p>;
+  if (sessionError) return <main className="login-page"><section className="login-panel"><h1>Unable to open administration</h1><Alert error={sessionError}/><button className="primary" onClick={() => setAttempt(value => value + 1)}>Try again</button><button onClick={clear}>Back to sign in</button></section></main>;
   if (!user) return <Login onLogin={data => { sessionStorage.setItem('alnasr.token',data.token); setUser(data.user); }}/>;
   return <Layout user={user} logout={logout}><Routes>
     <Route path="/" element={<Dashboard/>}/><Route path="/courses" element={<Courses/>}/>
@@ -34,11 +40,11 @@ function Login({ onLogin }) {
     catch(cause) { setError(cause.message); setErrors(cause.fields || {}); }
     finally { setBusy(false); }
   }
-  return <main className="login-page"><section className="login-panel"><img src="/admin/logo.png" width="180" height="120" alt="Al-Nasr English Language Academy"/><h1>Welcome back.</h1><p>Sign in to manage courses, admissions and fees.</p><Alert error={error}/><form onSubmit={submit}>
+  return <main className="login-page"><section className="login-panel"><img src={import.meta.env.BASE_URL + 'logo.png'} width="180" height="120" alt="Al-Nasr English Language Academy"/><h1>Welcome back.</h1><p>Sign in to manage courses, admissions and fees.</p><Alert error={error}/><form onSubmit={submit}>
     <Field label="Email address" name="email" type="email" autoComplete="username" required errors={errors}/>
     <Field label="Password" name="password" type="password" autoComplete="current-password" required errors={errors}/>
     <FormActions busy={busy} label="Sign in"/>
-  </form><p className="help">Administrator accounts are created locally by the academy.</p></section><div className="login-note"><h2>Learn English.<br/>Build confidence.</h2><p>Al-Nasr English Language Academy<br/>Chakdara, Pakistan</p></div></main>;
+  </form><p className="help">Contact the academy administrator if you need an account.</p></section><div className="login-note"><h2>Learn English.<br/>Build confidence.</h2><p>Al-Nasr English Language Academy<br/>Chakdara, Pakistan</p></div></main>;
 }
 function Dashboard() {
   const courses = useRecords('courses'), students = useRecords('students'), enrollments = useRecords('enrollments');

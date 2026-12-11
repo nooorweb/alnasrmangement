@@ -16,11 +16,11 @@ export default function Layout({ user, logout, children }) {
     <a className="skip-link" href="#main">Skip to content</a>
     {open && <button className="sidebar-shade" aria-label="Close navigation" onClick={() => setOpen(false)}/>}
     <aside className={'sidebar ' + (open ? 'is-open' : '')} aria-label="Admin navigation">
-      <NavLink to="/" className="brand"><img src="/admin/logo.png" width="144" height="96" alt="Al-Nasr English Language Academy"/><span>Academy administration</span></NavLink>
+      <NavLink to="/" className="brand"><img src={import.meta.env.BASE_URL + 'logo.png'} width="144" height="96" alt="Al-Nasr English Language Academy"/><span>Academy administration</span></NavLink>
       <nav>{navigation.map(([name,href,Icon]) => <NavLink key={href} to={href} end={href === '/'}><Icon size={19} aria-hidden="true"/><span>{name}</span></NavLink>)}</nav>
       <div className="sidebar-bottom"><span>{user.name}</span><button onClick={logout}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>
     </aside>
-    <div className="workspace"><header className="topbar"><button className="mobile-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Close navigation' : 'Open navigation'}>{open ? <X/> : <Menu/>}</button><span>Al-Nasr · Chakdara</span><a href="http://localhost:3000" target="_blank" rel="noreferrer">View website ↗</a></header>
+    <div className="workspace"><header className="topbar"><button className="mobile-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Close navigation' : 'Open navigation'}>{open ? <X/> : <Menu/>}</button><span>Al-Nasr · Chakdara</span><a href={import.meta.env.VITE_WEBSITE_URL || 'https://alnasrenglishacademy.com'} target="_blank" rel="noreferrer">View website ↗</a></header>
       <main id="main" tabIndex="-1">{children}</main><footer className="app-footer">Al-Nasr English Language Academy, Chakdara</footer>
     </div>
   </div>;
