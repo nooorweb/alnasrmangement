@@ -7,7 +7,7 @@ const navigation = [
   ['Enrollments','/enrollments',ClipboardList],['Fees','/fees',Wallet],['Receipts','/receipts',Receipt],
   ['Hostel fees','/hostel',BedDouble],['My profile','/profile',UserRound],
 ];
-export default function Layout({ user, logout, children }) {
+export default function Layout({ user, logout, children, preview = false }) {
   const [open,setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => { setOpen(false); },[location.pathname]);
@@ -18,10 +18,10 @@ export default function Layout({ user, logout, children }) {
     <aside className={'sidebar ' + (open ? 'is-open' : '')} aria-label="Admin navigation">
       <NavLink to="/" className="brand"><img src={import.meta.env.BASE_URL + 'logo.png'} width="144" height="96" alt="Al-Nasr English Language Academy"/><span>Academy administration</span></NavLink>
       <nav>{navigation.map(([name,href,Icon]) => <NavLink key={href} to={href} end={href === '/'}><Icon size={19} aria-hidden="true"/><span>{name}</span></NavLink>)}</nav>
-      <div className="sidebar-bottom"><span>{user.name}</span><button onClick={logout}><LogOut size={18} aria-hidden="true"/>Sign out</button></div>
+      <div className="sidebar-bottom"><span>{user.name}</span>{!preview && <button onClick={logout}><LogOut size={18} aria-hidden="true"/>Sign out</button>}</div>
     </aside>
     <div className="workspace"><header className="topbar"><button className="mobile-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Close navigation' : 'Open navigation'}>{open ? <X/> : <Menu/>}</button><span>Al-Nasr · Chakdara</span><a href={import.meta.env.VITE_WEBSITE_URL || 'https://alnasrenglishacademy.com'} target="_blank" rel="noreferrer">View website ↗</a></header>
-      <main id="main" tabIndex="-1">{children}</main><footer className="app-footer">Al-Nasr English Language Academy, Chakdara</footer>
+      <main id="main" tabIndex="-1">{preview && <div className="alert" role="status">Preview mode — sample records only. Changes are not saved.</div>}{children}</main><footer className="app-footer">Al-Nasr English Language Academy, Chakdara</footer>
     </div>
   </div>;
 }

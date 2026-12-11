@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const source = await readFile(new URL('../src/api.js', import.meta.url), 'utf8');
-async function client(base = '/api') {
-  const code = source.replaceAll('import.meta.env', JSON.stringify({ VITE_API_URL: base }));
+async function client(base = '/api', preview = false) {
+  const code = source.replaceAll('import.meta.env', JSON.stringify({ VITE_API_URL: base, VITE_PREVIEW_MODE: preview ? 'true' : 'false' }))
+    .replace("'./preview.js'", JSON.stringify(new URL('../src/preview.js', import.meta.url).href));
   return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 }
 
@@ -62,4 +63,17 @@ test('API requests match Laravel routes and handle authentication and server fai
   const local = await client();
   globalThis.fetch = async url => { assert.equal(url, '/api/admin/students'); return Response.json([]); };
   await local.api('students');
+});
+
+test('public preview uses sample records, isolates reads, and blocks all writes without network calls', async t => {
+  const previousFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = previousFetch; });
+  globalThis.fetch = () => { throw new Error('Preview must not contact production'); };
+  const { api, PREVIEW_MODE } = await client('/api', true);
+  assert.equal(PREVIEW_MODE, true);
+  for (const path of ['courses','students','enrollments','fees','receipts','hostel','profile']) assert.ok(await api(path));
+  const courses = await api('courses');
+  courses[0].name = 'Changed locally';
+  assert.equal((await api('courses'))[0].name, 'Sample English course');
+  for (const method of ['POST','PUT','DELETE','PATCH']) await assert.rejects(api('courses', { method, body: {} }), /changes are not saved/);
 });

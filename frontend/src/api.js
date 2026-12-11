@@ -1,9 +1,13 @@
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 export const money = value => value == null ? 'To be announced' : 'Rs. ' + Number(value).toLocaleString('en-PK', { maximumFractionDigits: 2 });
 
+import { previewRequest } from './preview.js';
+// shortcut: temporary public UI preview; set VITE_PREVIEW_MODE=false to restore login.
+export const PREVIEW_MODE = import.meta.env.VITE_PREVIEW_MODE !== 'false';
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
 
 export async function api(path, { method = 'GET', body, publicRequest = false } = {}) {
+  if (PREVIEW_MODE) return previewRequest(path, method);
   const token = sessionStorage.getItem('alnasr.token');
   const form = body instanceof FormData;
   let response;

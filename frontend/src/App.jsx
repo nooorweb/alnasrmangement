@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
-import { api } from './api';
+import { api, PREVIEW_MODE } from './api';
+import { previewUser } from './preview';
 import { Alert, Field, FormActions, useRecords } from './ui';
 import { Courses, Students, Enrollments } from './Records';
 import { Fees, Receipts, Hostel } from './Finance';
 
 export default function App() {
-  const [user,setUser] = useState(null), [loading,setLoading] = useState(true);
+  const [user,setUser] = useState(PREVIEW_MODE ? previewUser : null), [loading,setLoading] = useState(!PREVIEW_MODE);
   const [sessionError,setSessionError] = useState(''), [attempt,setAttempt] = useState(0);
   const clear = () => { sessionStorage.removeItem('alnasr.token'); setUser(null); setSessionError(''); };
   useEffect(() => {
+    if (PREVIEW_MODE) return;
     let active = true;
     setSessionError(''); setLoading(true);
     if (sessionStorage.getItem('alnasr.token')) api('profile').then(data => { if (active) setUser(data); }).catch(cause => {
@@ -24,7 +26,7 @@ export default function App() {
   if (loading) return <p className="loading" role="status">Opening Al-Nasr administration…</p>;
   if (sessionError) return <main className="login-page"><section className="login-panel"><h1>Unable to open administration</h1><Alert error={sessionError}/><button className="primary" onClick={() => setAttempt(value => value + 1)}>Try again</button><button onClick={clear}>Back to sign in</button></section></main>;
   if (!user) return <Login onLogin={data => { sessionStorage.setItem('alnasr.token',data.token); setUser(data.user); }}/>;
-  return <Layout user={user} logout={logout}><Routes>
+  return <Layout user={user} logout={logout} preview={PREVIEW_MODE}><Routes>
     <Route path="/" element={<Dashboard/>}/><Route path="/courses" element={<Courses/>}/>
     <Route path="/students" element={<Students/>}/><Route path="/enrollments" element={<Enrollments/>}/>
     <Route path="/fees" element={<Fees/>}/><Route path="/receipts" element={<Receipts/>}/>

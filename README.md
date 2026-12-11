@@ -128,6 +128,8 @@ The build command fixes the frontend base path at `/` and output at `dist`; no `
 
 For local frontend development, copy `frontend/.env.example` to `frontend/.env`, run `npm ci` and `npm run dev` in `frontend`, and open `http://localhost:3001/`. The Vite server proxies API calls to local Laravel on port 8000. Run `npm test` for the API client regression check and `npm run build` for a standalone build. Use `npm run build:laravel` when intentionally updating the dashboard bundled at `backend/public/admin`; that build uses `/admin/` for both routing and logos.
 
+Temporary UI preview is enabled by default while the first production administrator is being set up. The dashboard opens without login, displays labeled sample records, blocks writes, and makes no production API calls. Set `VITE_PREVIEW_MODE=false` in Vercel and redeploy to restore authenticated live administration. Preview does not create or change database records.
+
 The backend must have successful migrations and a production administrator account before live login and admin records can work. A frontend build does not create database tables or provision administrators.
 ## cPanel Git deployment
 
