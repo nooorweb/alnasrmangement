@@ -5,3 +5,4 @@ storage/
 bootstrap/cache/*.php
 .phpunit*
 *.log
+error_log
