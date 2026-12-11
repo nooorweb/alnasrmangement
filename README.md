@@ -120,7 +120,7 @@ This installation is local. A public website cannot connect to your laptop's loc
 
 ## Vercel admin frontend
 
-Import `nooorweb/alnasrmangement` into Vercel, use production branch `main`, and leave Root Directory at the repository root (`.`). The root `vercel.json` installs and builds `frontend/`, publishes `frontend/dist`, and serves React routes on reload. The Vercel admin is served at `/`.
+Import `nooorweb/alnasrmangement` into Vercel, use production branch `main`, and set Root Directory to `frontend`. The `frontend/vercel.json` runs `npm ci` beside the frontend lockfile, builds to `dist`, and serves React routes on reload. The Vercel admin is served at `/`. Existing projects using repository root `.` can retain the root `vercel.json`, which changes into `frontend` before running the equivalent install and build commands. Clear manual dashboard command/output overrides when switching root directories so the selected configuration supplies them.
 
 Add `VITE_API_URL=/api` in Vercel Environment Variables for the desired environments, then redeploy. Vercel proxies `/api/*` and `/media/*` to `https://api.alnasrenglishacademy.com`, so browser requests stay on the admin origin and do not require a new backend CORS origin. `VITE_WEBSITE_URL=https://alnasrenglishacademy.com` is optional and controls the View website link. Do not add database credentials, application keys, or SSH passwords to Vercel; Vite variables are public browser configuration.
 

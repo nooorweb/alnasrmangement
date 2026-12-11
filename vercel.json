@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npm ci --prefix frontend",
-  "buildCommand": "npm test --prefix frontend && npm run build --prefix frontend -- --base=/ --outDir=dist",
+  "installCommand": "cd frontend && npm ci",
+  "buildCommand": "cd frontend && npm test && npm run build -- --base=/ --outDir=dist",
   "outputDirectory": "frontend/dist",
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://api.alnasrenglishacademy.com/api/:path*" },
