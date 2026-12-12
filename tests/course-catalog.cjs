@@ -6,9 +6,6 @@ const root = path.resolve(__dirname, '..');
 const adminURL = process.env.ADMIN_URL || 'http://127.0.0.1:8000/admin/';
 const websiteURL = process.env.WEBSITE_URL || 'http://127.0.0.1:3000';
 const apiURL = process.env.API_URL || 'http://127.0.0.1:8000/api';
-const credentials = fs.readFileSync(path.join(root, 'LOCAL-ADMIN.txt'), 'utf8');
-const email = credentials.match(/^Email: (.+)$/m)[1].trim();
-const password = credentials.match(/^Password: (.+)$/m)[1].trim();
 const published = JSON.parse(fs.readFileSync(path.join(root, 'backend/database/seeders/courses.json'), 'utf8'));
 const marker = 'QA Catalog ' + Date.now();
 
@@ -18,7 +15,7 @@ const marker = 'QA Catalog ' + Date.now();
   const admin = await context.newPage(), website = await context.newPage();
   const errors = [];
   for (const page of [admin, website]) page.on('pageerror', error => errors.push(error.message));
-  let token, fixture;
+  let fixture;
   const row = name => admin.getByRole('row').filter({ has: admin.getByText(name, { exact: true }) });
   const save = async () => {
     await admin.getByRole('button', { name: 'Save changes', exact: true }).click();
@@ -31,12 +28,9 @@ const marker = 'QA Catalog ' + Date.now();
   };
   try {
     await admin.goto(adminURL);
-    await admin.getByLabel('Email address', { exact: true }).fill(email);
-    await admin.getByLabel('Password', { exact: true }).fill(password);
-    await admin.getByRole('button', { name: 'Sign in', exact: true }).click();
+    assert.equal(await admin.getByRole('button', { name: 'Sign in', exact: true }).count(), 0);
     await admin.getByRole('heading', { name: 'Academy overview' }).waitFor();
-    token = await admin.evaluate(() => sessionStorage.getItem('alnasr.token'));
-    const response = await context.request.get(apiURL + '/admin/courses', { headers: { Authorization: 'Bearer ' + token } });
+    const response = await context.request.get(apiURL + '/admin/courses');
     assert.equal(response.status(), 200);
     const records = await response.json(), baseline = await publicCatalog();
     assert.deepEqual(baseline.map(c => c.id), records.filter(c => c.is_active).map(c => c.id));
@@ -92,7 +86,7 @@ const marker = 'QA Catalog ' + Date.now();
     assert.match(await card.innerText(), /Afternoon practice/);
     await website.goto(websiteURL + '/courses/' + fixture.slug);
     assert.ok((await website.locator('main').innerText()).includes(updated));
-    console.log('PASS: adding and editing in authenticated admin updates the public card and full description without rebuilding.');
+    console.log('PASS: adding and editing in login-free admin updates the public card and full description without rebuilding.');
 
     for (const [width, height] of [[1440, 900], [1024, 320], [768, 360], [390, 600], [320, 320], [900, 240]]) {
       await admin.setViewportSize({ width, height });
@@ -106,7 +100,7 @@ const marker = 'QA Catalog ' + Date.now();
         assert.equal(await admin.evaluate(() => document.body.style.overflow), 'hidden');
         await admin.locator('.sidebar').getByRole('button', { name: 'Close navigation', exact: true }).waitFor();
         await admin.keyboard.press('Shift+Tab');
-        assert.equal(await admin.evaluate(() => document.activeElement.textContent), 'Sign out');
+        assert.equal(await admin.evaluate(() => document.activeElement.textContent), 'Hostel fees');
       }
       const links = admin.locator('.sidebar nav a');
       for (let i = 0; i < await links.count(); i++) {
@@ -116,9 +110,6 @@ const marker = 'QA Catalog ' + Date.now();
           return rect.top >= Math.max(0, nav.top) - 1 && rect.bottom <= Math.min(innerHeight, nav.bottom) + 1;
         }), 'Inaccessible menu item: ' + width + 'x' + height + ' item ' + i);
       }
-      await admin.getByRole('button', { name: 'Sign out', exact: true }).scrollIntoViewIfNeeded();
-      const logout = await admin.getByRole('button', { name: 'Sign out', exact: true }).boundingBox();
-      assert.ok(logout.y >= 0 && logout.y + logout.height <= height + 1);
       await admin.screenshot({ path: path.join(root, 'verification', 'catalog-admin-' + width + 'x' + height + '.png') });
       if (width <= 800) {
         await admin.keyboard.press('Escape');
@@ -126,7 +117,7 @@ const marker = 'QA Catalog ' + Date.now();
         assert.equal(await admin.getByRole('button', { name: 'Open navigation', exact: true }).getAttribute('aria-expanded'), 'false');
       }
     }
-    console.log('PASS: every menu item and sign out remain accessible on desktop, mobile and short screens; no horizontal overflow.');
+    console.log('PASS: every menu item remains accessible on desktop, mobile and short screens; no horizontal overflow.');
     await admin.setViewportSize({ width: 1440, height: 900 });
     await row(marker).getByRole('button', { name: 'Edit', exact: true }).click();
     await admin.getByLabel('Status', { exact: true }).selectOption('false');
@@ -138,11 +129,10 @@ const marker = 'QA Catalog ' + Date.now();
     assert.deepEqual(errors, []);
     console.log('PASS: inactive courses remain in admin and disappear publicly; no browser runtime errors.');
   } finally {
-    if (token && fixture) {
-      const response = await context.request.delete(apiURL + '/admin/courses/' + fixture.id, { headers: { Authorization: 'Bearer ' + token } });
+    if (fixture) {
+      const response = await context.request.delete(apiURL + '/admin/courses/' + fixture.id);
       assert.ok(response.ok(), 'QA course cleanup failed');
     }
-    if (token) await context.request.post(apiURL + '/admin/logout', { headers: { Authorization: 'Bearer ' + token } });
     await browser.close();
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

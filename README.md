@@ -16,7 +16,7 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
     alNasir mangment/
       backend/
         app/Http/Controllers/    Authentication, courses, students, enrollments, finance
-        app/Http/Middleware/     Active administrator check
+        app/Http/Middleware/     Shared receipt identity and legacy profile protection
         app/Models/              Database records and relationships
         app/Services/            Enrollment, billing and decimal money calculations
         bootstrap/
@@ -24,7 +24,7 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
         database/migrations/     Clean Al-Nasr schema
         database/seeders/        Ten courses and hostel settings
         public/admin/           Built React dashboard and logo
-        routes/                 Public catalog/application and protected admin API
+        routes/                 Public catalog/application and login-free management API
         storage/app/public/     Uploaded course images
         tests/                  Backend feature tests
         .env.example
@@ -35,7 +35,7 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
       frontend/
         public/logo.png
         src/components/         Adapted layout and two-copy receipt
-        src/App.jsx             Login, dashboard and admin profile
+        src/App.jsx             Dashboard and module routes
         src/Records.jsx         Courses, students and enrollments
         src/Finance.jsx         Bills, payments, receipts and hostel rates
         src/style.css
@@ -55,12 +55,12 @@ No old Git metadata, old credentials, old students or unrelated modules are incl
 1. Start MySQL in XAMPP. Copy this folder to C:\xampp\htdocs\alnasr if desired. The root .htaccess prevents Apache from exposing source/configuration files. Laravel is served separately with PHP 8.4.
 2. In backend, run composer install. Copy .env.example to .env only on a fresh installation; set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD. Generate a new application key with php artisan key:generate.
 3. Create database alnasr_academy in phpMyAdmin and import schema.sql into the empty database. It includes seeds and the matching Laravel migration record. Alternatively, create the empty database and run php artisan migrate --seed. Do not import the SQL into a database containing live records.
-4. Create your administrator with php artisan alnasr:admin. This asks for name, email and a password of at least 12 characters. There is no public signup or shared default password.
+4. Administration opens directly without login. Payments automatically create a shared Academy administration receiver with a random password; no administrator setup is required.
 5. The built admin is already in backend/public/admin. To rebuild it, run npm ci and npm run build:laravel in frontend.
 6. From backend, run C:\php84\php.exe artisan serve --host=127.0.0.1 --port=8000.
 7. In D:\Al Nasir, set ALNASR_API_URL=http://127.0.0.1:8000/api in .env.local, then run npm install, npm run build and npm start. The local API URL is also the development default.
 
-The existing local installation has its database and application key configured. Its generated administrator credentials are in LOCAL-ADMIN.txt. Change that password in My profile after signing in. SQL exports contain no administrator or authentication records.
+The existing local installation has its database and application key configured. Old credentials in LOCAL-ADMIN.txt are no longer needed by the dashboard. SQL exports contain no administrator or authentication records.
 
 For frontend development, run npm run dev in frontend and open http://localhost:3001/. Vite proxies API requests to port 8000. The normal built dashboard needs no Vite process.
 
@@ -80,7 +80,7 @@ The seed includes daily local classes, full-day local classes, hostel English st
 
 Use Courses to edit details and active status. Website course pages, fee displays and admission choices read the live API. Reload a page to see an admin change. No hardcoded price fallback is used if the API is unavailable.
 
-Catalog audit, 12 December 2026: the local database and public website source contain ten matching courses: daily English, full-day English, hostel English, online English packages of 2/3/6 months, kids English, female English, Content Creation and IELTS. The initial production API returned an empty list. The reconciliation migration fills that gap without updating existing rows. Existing descriptions, outlines, fees, schedules and blank dates are preserved. Retired `legacy/old-site` IT courses are not part of the current Al-Nasr catalog. The `D:\Alqasim` reference is a broken junction; the available archived management Courses workflow was used alongside Al-Nasr's current module.
+Catalog audit, 12 December 2026: the production `/api/courses` endpoint now returns all ten seeded courses. The local database and public website source contain ten matching courses: daily English, full-day English, hostel English, online English packages of 2/3/6 months, kids English, female English, Content Creation and IELTS. The initial production API returned an empty list. The reconciliation migration fills that gap without updating existing rows. Existing descriptions, outlines, fees, schedules and blank dates are preserved. Retired `legacy/old-site` IT courses are not part of the current Al-Nasr catalog. The `D:\Alqasim` reference is a broken junction; the available archived management Courses workflow was used alongside Al-Nasr's current module.
 
 ## Fees
 
@@ -111,7 +111,7 @@ The import check creates a uniquely named temporary database, verifies schema/se
 
 The browser integration check requires Playwright and a headless Chromium/Edge executable. With the API and website running, set PLAYWRIGHT_MODULE to the installed Playwright module and run node tests/browser.cjs. It creates clearly marked QA records. Run node tests/concurrent-payments.cjs afterward to verify competing payments against MySQL, then php tests/cleanup-browser.php to remove those fixtures. The receipt test requires student and office copies to fit on one printed page.
 
-Run `node tests/course-catalog.cjs` for the focused catalog check. It verifies the original courses and full new-course outlines, creates and edits a temporary course through authenticated admin, checks public updates and inactive visibility, and exercises all sidebar links at desktop, mobile and short viewport sizes. Its `finally` block removes its temporary course. `ADMIN_URL`, `API_URL`, `WEBSITE_URL` and `BROWSER_PATH` can override local addresses and Edge; it reads local login details from `LOCAL-ADMIN.txt`.
+Run `node tests/course-catalog.cjs` for the focused catalog check. It verifies the original courses and full new-course outlines, creates and edits a temporary course through login-free admin, checks public updates and inactive visibility, and exercises all sidebar links at desktop, mobile and short viewport sizes. Its `finally` block removes its temporary course. `ADMIN_URL`, `API_URL`, `WEBSITE_URL` and `BROWSER_PATH` can override local addresses and Edge; no login credentials are required.
 
 From D:\Al Nasir:
 
@@ -132,9 +132,9 @@ The build command fixes the frontend base path at `/` and output at `dist`; no `
 
 For local frontend development, copy `frontend/.env.example` to `frontend/.env`, run `npm ci` and `npm run dev` in `frontend`, and open `http://localhost:3001/`. The Vite server proxies API calls to local Laravel on port 8000. Run `npm test` for the API client regression check and `npm run build` for a standalone build. Use `npm run build:laravel` when intentionally updating the dashboard bundled at `backend/public/admin`; that build uses `/admin/` for both routing and logos.
 
-Live administration is the default and requires login. Leave `VITE_PREVIEW_MODE` unset or set it to `false` in Vercel. An explicit `VITE_PREVIEW_MODE=true` enables an optional sample preview that blocks writes and makes no production API calls; remove that override and rebuild before managing real courses. Preview does not create or change database records.
+Live administration is the default and opens without login. Anyone who can reach the admin frontend or management API can read and change academy records. Payments use a shared Academy administration receiver, so new receipts do not identify an individual staff member. Legacy login/profile endpoints remain protected for compatibility; the dashboard does not use them. Leave `VITE_PREVIEW_MODE` unset or set it to `false` in Vercel. An explicit `VITE_PREVIEW_MODE=true` enables an optional sample preview that blocks writes and makes no production API calls; remove that override and rebuild before managing real courses. Preview does not create or change database records.
 
-The backend must have successful migrations and a production administrator account before live login and admin records can work. A frontend build does not create database tables or provision administrators.
+The backend must have successful migrations before admin records can work. A frontend build does not create database tables. Deploy both frontend and backend changes when removing login.
 ## cPanel Git deployment
 
 The production repository is `/home4/globala6/api.alnasrenglishacademy.com/app`, checked out on `backend-deploy`. The API domain document root must be `/home4/globala6/api.alnasrenglishacademy.com/app/public`, using PHP 8.4. Only `public/` is served; `.env`, application code and `.git` stay outside the document root.
@@ -155,6 +155,6 @@ The host must allow Cron Jobs and outbound HTTPS to GitHub, Composer and package
 
 `backend/deploy.sh` serializes deployments, locates PHP 8.4 and Composer (or downloads the official installer with SHA-384 verification), installs locked production dependencies, clears old configuration, and runs `artisan migrate --force` followed by `artisan migrate:status`. Existing `.env`, dependencies, uploads and runtime files are ignored by Git. Migrations run only after dependency installation succeeds; failures stop deployment and are logged outside the public directory.
 
-Database changes must be committed as Laravel migrations. Deployments never run `migrate:fresh`, rollback, seeders, or SQL imports. Review schema changes and back up live data before deploying destructive migrations. Do not import `schema.sql` when using migrations. The `2026_12_12_000001_reconcile_public_courses` data migration inserts missing catalog courses and hostel rates, matching courses by slug or case-insensitive trimmed name. It preserves existing course details, active status and prices, and its rollback retains catalog records. Production administrator creation remains a separate setup task.
+Database changes must be committed as Laravel migrations. Deployments never run `migrate:fresh`, rollback, seeders, or SQL imports. Review schema changes and back up live data before deploying destructive migrations. Do not import `schema.sql` when using migrations. The `2026_12_12_000001_reconcile_public_courses` data migration inserts missing catalog courses and hostel rates, matching courses by slug or case-insensitive trimmed name. It preserves existing course details, active status and prices, and its rollback retains catalog records. A production administrator account is not required for the login-free dashboard.
 
 Manual deployment remains available through cPanel > Git Version Control > Manage > Pull or Deploy > Update from Remote > Deploy HEAD Commit. Check `/up`, `/api/health`, `/api/courses`, and `/admin/` afterward. The public website's server-only API URL is `https://api.alnasrenglishacademy.com/api`; configure and deploy that website separately.

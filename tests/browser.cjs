@@ -5,9 +5,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname,'..');
 const out = path.join(root,'verification');
 fs.mkdirSync(out,{recursive:true});
-const credentials = fs.readFileSync(path.join(root,'LOCAL-ADMIN.txt'),'utf8');
-const email = credentials.match(/^Email: (.+)$/m)[1];
-const password = credentials.match(/^Password: (.+)$/m)[1];
 const marker = 'QA Integration ' + Date.now();
 
 (async()=>{
@@ -18,9 +15,6 @@ const marker = 'QA Integration ' + Date.now();
   const admin = await context.newPage(), website=await context.newPage();
   try {
     await admin.goto('http://127.0.0.1:8000/admin/',{waitUntil:"domcontentloaded"});
-    await admin.getByLabel('Email address',{exact:true}).fill(email);
-    await admin.getByLabel('Password',{exact:true}).fill(password);
-    await admin.getByRole('button',{name:'Sign in',exact:true}).click();
     await admin.getByRole('heading',{name:'Academy overview'}).waitFor();
     await admin.getByRole('link',{name:'Courses',exact:true}).click();
     await admin.getByRole('button',{name:'Add course',exact:true}).click();
@@ -115,8 +109,6 @@ const marker = 'QA Integration ' + Date.now();
     await website.screenshot({path:path.join(out,'failure-website.png'),fullPage:true}).catch(()=>{});
     throw error;
   } finally {
-    const token=await admin.evaluate(()=>sessionStorage.getItem('alnasr.token')).catch(()=>null);
-    if(token)await context.request.post('http://127.0.0.1:8000/api/admin/logout',{headers:{Authorization:'Bearer '+token}}).catch(()=>{});
     await browser.close();
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});

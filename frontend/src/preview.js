@@ -11,7 +11,7 @@ const records = {
 };
 
 export function previewRequest(path, method) {
-  if (method !== 'GET') throw new Error('Preview mode: changes are not saved. Sign in after preview mode is disabled to manage real records.');
+  if (method !== 'GET') throw new Error('Preview mode: changes are not saved. Disable preview mode to manage real records.');
   const resource = path.replace(/^\/+/, '');
   if (!Object.hasOwn(records, resource)) throw new Error('This action is unavailable in preview mode.');
   return structuredClone(records[resource]);
