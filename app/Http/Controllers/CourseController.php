@@ -5,6 +5,7 @@ use App\Models\HostelSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class CourseController
@@ -53,14 +54,27 @@ class CourseController
     public function image(Request $request, Course $course)
     {
         $request->validate(['image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=6000,max_height=6000']);
-        $course->image = $request->file('image')->store('courses', 'public');
-        $course->save();
-        return self::catalog($course);
+        $path = $request->file('image')->store('courses', 'public');
+        abort_unless($path, 500, 'The course image could not be saved. Please try again.');
+        try {
+            $previous = DB::transaction(function () use ($course, $path) {
+                $locked = Course::lockForUpdate()->findOrFail($course->id);
+                $previous = $locked->image;
+                $locked->update(['image' => $path]);
+                return $previous;
+            });
+        } catch (\Throwable $error) {
+            Storage::disk('public')->delete($path);
+            throw $error;
+        }
+        if ($previous) Storage::disk('public')->delete($previous);
+        return self::catalog($course->fresh());
     }
     public function destroy(Course $course)
     {
         abort_if($course->enrollments()->exists() || HostelSetting::where('course_id',$course->id)->exists(), 409, 'This course has linked records. Deactivate it instead.');
         $course->delete();
+        if ($course->image) Storage::disk('public')->delete($course->image);
         return ['message' => 'Course deleted.'];
     }
 }
