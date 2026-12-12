@@ -11,13 +11,19 @@ class AuthController
 {
     public function login(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        $key = 'login:'.strtolower($data['email']).'|'.$request->ip();
+        $data = $request->validate([
+            'username' => 'required_without:email|string|max:255',
+            'email' => 'required_without:username|email|max:255',
+            'password' => 'required|string',
+        ]);
+        $username = strtolower($data['username'] ?? $data['email']);
+        $email = $username === 'admin' ? 'admin@alnasrenglishacademy.com' : $username;
+        $key = 'login:'.$email.'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) return response()->json(['message' => 'Too many login attempts. Try again in a minute.'], 429);
-        $admin = Admin::where('email', $data['email'])->first();
+        $admin = Admin::where('email', $email)->first();
         if (!$admin || !$admin->is_active || !Hash::check($data['password'], $admin->password)) {
             RateLimiter::hit($key, 60);
-            throw ValidationException::withMessages(['email' => 'Email or password is incorrect.']);
+            throw ValidationException::withMessages([$request->has('username') ? 'username' : 'email' => 'Username or password is incorrect.']);
         }
         RateLimiter::clear($key);
         return ['user' => $admin, 'token' => $admin->createToken('admin', ['admin'], now()->addHours(12))->plainTextToken];

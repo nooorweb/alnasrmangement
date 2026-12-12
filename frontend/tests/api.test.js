@@ -9,7 +9,7 @@ async function client(base = '/api', preview) {
   return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 }
 
-test('API requests match Laravel routes and work without login and handle server failures', async t => {
+test('API requests match Laravel routes and handle authentication and server failures', async t => {
   const previous = { fetch: globalThis.fetch, window: globalThis.window, sessionStorage: globalThis.sessionStorage };
   globalThis.window = new EventTarget();
   globalThis.sessionStorage = { getItem: () => 'test-token' };
@@ -20,11 +20,12 @@ test('API requests match Laravel routes and work without login and handle server
   globalThis.fetch = async (url, options) => { request = { url, ...options }; return Response.json([]); };
   assert.deepEqual(await api('/courses'), []);
   assert.equal(request.url, 'https://academy.example/api/admin/courses');
-  assert.equal(request.headers.Authorization, undefined, 'Admin requests must not require a token');
+  assert.equal(request.headers.Authorization, 'Bearer test-token');
   assert.equal(request.cache, 'no-store');
 
-  await api('enrollments', { method: 'POST', publicRequest: true, body: { full_name: 'Test Student' } });
-  assert.equal(request.url, 'https://academy.example/api/enrollments');
+  await api('auth/login', { method: 'POST', publicRequest: true, body: { username: 'admin', password: 'admin' } });
+  assert.equal(request.url, 'https://academy.example/api/auth/login');
+  assert.deepEqual(JSON.parse(request.body), { username: 'admin', password: 'admin' });
   assert.equal(request.headers.Authorization, undefined);
   assert.equal(request.headers['Content-Type'], 'application/json');
 
@@ -36,10 +37,23 @@ test('API requests match Laravel routes and work without login and handle server
 
   globalThis.fetch = async () => Response.json({ message: 'Invalid email', errors: { email: ['Incorrect'] } }, { status: 422 });
   await assert.rejects(api('profile'), error => error.status === 422 && error.fields.email[0] === 'Incorrect');
+  let signouts = 0;
+  window.addEventListener('alnasr-signout', () => signouts++);
   globalThis.fetch = async () => new Response('', { status: 500 });
-  await assert.rejects(api('courses'), error => error.status === 500);
+  await assert.rejects(api('profile'), error => error.status === 500);
+  assert.equal(signouts, 0, 'Outages must not invalidate a session');
   globalThis.fetch = async () => Response.json({ message: 'Unauthenticated' }, { status: 401 });
-  await assert.rejects(api('courses'), error => error.status === 401);
+  await assert.rejects(api('profile'));
+  assert.equal(signouts, 1);
+  await assert.rejects(api('auth/login', { publicRequest: true }));
+  assert.equal(signouts, 1, 'Failed login must not trigger a private-session event');
+  globalThis.fetch = async () => {
+    sessionStorage.getItem = () => 'replacement-token';
+    return Response.json({ message: 'Old token expired' }, { status: 401 });
+  };
+  await assert.rejects(api('profile'));
+  assert.equal(signouts, 1, 'An expired request must not sign out a newer session');
+  sessionStorage.getItem = () => 'test-token';
 
   globalThis.fetch = async () => new Response('<html>proxy error</html>');
   await assert.rejects(api('courses'), /unexpected response/);
