@@ -8,6 +8,10 @@ if [[ ! -x "$php_bin" ]]; then
     echo 'PHP 8.4 executable is missing; ask hosting support for its path.' >&2
     exit 1
 fi
+"$php_bin" -r 'if (!extension_loaded("fileinfo")) {
+    fwrite(STDERR, "Enable the PHP Fileinfo extension before deploying; course image uploads require it.\n");
+    exit(1);
+}'
 if [[ ! -f .env ]]; then
     echo 'Create .env from .env.example with production settings before deployment.' >&2
     exit 1
