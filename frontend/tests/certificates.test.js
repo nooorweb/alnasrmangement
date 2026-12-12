@@ -1,35 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CERTIFICATE_STORAGE_KEY, createCertificate, readCertificates, saveCertificate } from '../src/certificates.js';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
+import { CERTIFICATE_TEMPLATE_URL, certificateDate } from '../src/certificates.js';
 
-function createStorage(initial = null) {
-  const values = new Map(initial === null ? [] : [[CERTIFICATE_STORAGE_KEY, initial]]);
-  return {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-  };
-}
-
-test('completed enrollment becomes a printable certificate record and persists in browser storage', () => {
-  const enrollment = {
-    id: 8,
-    reference: 'AN-2026-0008',
-    student_id: 3,
-    course_id: 5,
-    student: { full_name: 'Sample Student', father_name: 'Sample Guardian' },
-    course: { name: 'English Foundations' },
-  };
-  const record = createCertificate(enrollment, new Date('2026-03-04T12:00:00Z'));
-  const storage = createStorage();
-  assert.match(record.certificate_number, /^AN-CERT-20260304-[A-F0-9]{8}$/);
-  assert.equal(record.student_name, enrollment.student.full_name);
-  assert.equal(record.course_title, enrollment.course.name);
-  assert.deepEqual(readCertificates(storage), []);
-  assert.deepEqual(saveCertificate(record, storage), [record]);
-  assert.deepEqual(readCertificates(storage), [record]);
+test('certificate dates are formatted in Pakistan time without changing the saved date', () => {
+  assert.equal(certificateDate('2026-03-04'), new Date('2026-03-04T00:00:00').toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi' }));
+  assert.equal(certificateDate(''), '—');
+  assert.equal(certificateDate('not-a-date'), 'not-a-date');
 });
 
-test('malformed local certificate data fails explicitly', () => {
-  const storage = createStorage('{not json');
-  assert.throws(() => readCertificates(storage), /Unable to read certificate records/);
+test('certificate preview uses the bundled Management project template', () => {
+  assert.match(CERTIFICATE_TEMPLATE_URL, /\/certificate-template\.jpeg$/);
+});
+
+test('certificate verification URL renders as a QR image', () => {
+  const markup = renderToStaticMarkup(React.createElement(QRCodeSVG, {
+    value: 'https://alnasrenglishacademy.com/verify/AN-CERT-20261212-TEST1234',
+    level: 'H',
+  }));
+  assert.match(markup, /^<svg /);
+  assert.match(markup, /<path /);
 });

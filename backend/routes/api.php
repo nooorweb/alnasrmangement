@@ -1,5 +1,6 @@
 <?php
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\StudentController;
@@ -11,6 +12,7 @@ Route::get('/courses',[CourseController::class,'index']);
 Route::get('/courses/{slug}',[CourseController::class,'show']);
 Route::post('/enrollments',[EnrollmentController::class,'storePublic'])->middleware('throttle:10,1');
 Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle:20,1');
+Route::get('/certificates/verify/{certificateNumber}',[CertificateController::class,'verify'])->where('certificateNumber','[A-Za-z0-9-]+')->middleware('throttle:60,1');
 Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveAdmin::class])->group(function () {
     Route::post('/logout',[AuthController::class,'logout']);
     Route::match(['get','put'],'/profile',[AuthController::class,'profile']);
@@ -27,6 +29,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::post('/enrollments',[EnrollmentController::class,'store']);
     Route::put('/enrollments/{enrollment}',[EnrollmentController::class,'update']);
     Route::delete('/enrollments/{enrollment}',[EnrollmentController::class,'destroy']);
+    Route::get('/certificates/enrollments',[CertificateController::class,'enrollments']);
+    Route::get('/certificates',[CertificateController::class,'index']);
+    Route::post('/certificates',[CertificateController::class,'store']);
     Route::get('/fees',[FinanceController::class,'index']);
     Route::post('/fees',[FinanceController::class,'store']);
     Route::put('/fees/{fee}',[FinanceController::class,'update']);
