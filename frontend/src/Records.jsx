@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, money } from './api';
 import { Alert, Field, FormActions, Table, useRecords } from './ui';
+import CourseCard from './components/CourseCard';
 
 function useEditor(resource) {
   const [editing,setEditing]=useState(null),[version,setVersion]=useState(0),[error,setError]=useState(''),[errors,setErrors]=useState({}),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -17,8 +18,12 @@ function useEditor(resource) {
 const initialCourse={name:'',description:'',duration:'',schedule:'',fee:'',admission_fee:'0',billing_basis:'monthly',fee_note:'',seats:'',mode:'physical',start_date:'',is_active:true};
 export function Courses() {
   const editor=useEditor('courses');
+  const [search,setSearch]=useState(''),[page,setPage]=useState(1);
+  const filtered=editor.records.data?.filter(course=>JSON.stringify(course).toLowerCase().includes(search.toLowerCase())) || [];
+  const pages=Math.max(1,Math.ceil(filtered.length/12)),current=Math.min(page,pages);
   const enrollments=useRecords('enrollments',editor.version);
   const [viewingCourse,setViewingCourse]=useState(null);
+  useEffect(()=>{if(viewingCourse)document.getElementById('course-students')?.scrollIntoView({block:'start'});},[viewingCourse]);
   const selectedCourse=editor.records.data?.find(course=>String(course.id)===String(viewingCourse));
   const courseEnrollments=enrollments.data?.filter(row=>String(row.course_id)===String(viewingCourse)&&['enrolled','completed'].includes(row.status)) || [];
   const [viewing,setViewing]=useState(null);
@@ -73,8 +78,13 @@ export function Courses() {
       <Field label="Description and course content" name="description" className="full-width" errors={editor.errors}><textarea name="description" rows="12" required maxLength={30000} placeholder="Include the course overview, learning outline, highlights and eligibility here." defaultValue={editor.editing.description}/></Field>
       <FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data ? <Table columns={['Course','Fee','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.name}</strong><small>{row.duration || 'Duration unannounced'}</small></td><td>{money(row.fee)}<small>{row.billing_basis}</small></td><td>{row.mode}</td><td><span className={'badge '+(row.is_active?'active':'')}>{row.is_active?'Active':'Inactive'}</span></td><td><div className="row-actions">{row.is_active&&<Link className="button primary" to={`/enrollments?course_id=${row.id}`}>Enroll student</Link>}<button onClick={()=>view(row)}>View</button><button onClick={()=>setViewingCourse(row.id)}>View students</button><button onClick={()=>edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading courses…</p>}
-    {viewingCourse && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedCourse?.name || 'Course'} · enrolled students</h2><p>Students currently enrolled in or who completed this course.</p></div><button onClick={()=>setViewingCourse(null)}>Close</button></div>
+    {editor.records.data ? <>
+      <div className="admin-course-toolbar"><label>Search courses<input type="search" value={search} onChange={event=>{setSearch(event.target.value);setPage(1);}}/></label><span>{filtered.length} {filtered.length===1?'course':'courses'}</span></div>
+      <div className="admin-course-grid">{filtered.slice((current-1)*12,current*12).map(course=><CourseCard key={course.id} course={course} onEdit={()=>edit(course)} onView={()=>view(course)} onViewStudents={()=>setViewingCourse(course.id)} onDelete={()=>editor.remove(course)}/>)}</div>
+      {!filtered.length && <p className="panel empty">{search?'No courses match your search.':'No courses yet. Add your first course.'}</p>}
+      {pages>1 && <div className="pagination"><button disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><span>{current} / {pages}</span><button disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button></div>}
+    </> : !editor.records.error && <p role="status">Loading courses…</p>}
+    {viewingCourse && <section id="course-students" className="panel related-records"><div className="page-heading"><div><h2>{selectedCourse?.name || 'Course'} · enrolled students</h2><p>Students currently enrolled in or who completed this course.</p></div><button onClick={()=>setViewingCourse(null)}>Close</button></div>
       <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Student','Contact','Enrollment','Status']} rows={courseEnrollments} empty="No enrolled students for this course." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.student.city}</small></td><td>{row.student.phone}<small>{row.student.email}</small></td><td>{row.reference}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
     </section>}
   </>;

@@ -75,7 +75,7 @@ const marker = 'QA Integration ' + Date.now();
     assert.equal((fs.readFileSync(path.join(out,'receipt.pdf'),'latin1').match(/\/Type\s*\/Page\b/g)||[]).length,1,'Student and office copies must fit on one receipt page');
     console.log('PASS: enrollment approved, package bill auto-filled, partial payment recorded, receipt balance correct, printable PDF generated.');
     await admin.getByRole('link',{name:'Courses',exact:true}).click();
-    await admin.getByRole('row').filter({hasText:marker}).getByRole('button',{name:'Edit',exact:true}).click();
+    await admin.getByRole('article',{name:marker,exact:true}).getByRole('button',{name:'Edit',exact:true}).click();
     await admin.getByLabel('Course fee (blank if unannounced)',{exact:true}).fill('13000');
     await admin.getByRole('button',{name:'Save changes',exact:true}).click();
     await admin.getByRole('status').filter({hasText:'Course saved'}).waitFor();
@@ -89,7 +89,7 @@ const marker = 'QA Integration ' + Date.now();
       assert.ok(await website.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Website overflow at '+width);
       assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Admin overflow at '+width);
       if(width<800){
-        assert.ok(await admin.locator('td').first().evaluate(cell=>cell.getBoundingClientRect().width>=220),'Mobile table columns must remain readable');
+        assert.ok(await admin.getByRole('article',{name:marker,exact:true}).evaluate(card=>card.getBoundingClientRect().width<=innerWidth),'Course cards must fit the mobile viewport');
         await admin.getByRole('button',{name:'Open navigation',exact:true}).click();
         await admin.locator('.sidebar').getByRole('link',{name:'Courses',exact:true}).waitFor({state:'visible'});
         await admin.keyboard.press('Escape');
@@ -98,7 +98,7 @@ const marker = 'QA Integration ' + Date.now();
       await website.screenshot({path:path.join(out,'website-'+width+'.png'),fullPage:true});
     }
     await admin.setViewportSize({width:1440,height:1000});
-    await admin.getByRole('row').filter({hasText:marker}).getByRole('button',{name:'Edit',exact:true}).click();
+    await admin.getByRole('article',{name:marker,exact:true}).getByRole('button',{name:'Edit',exact:true}).click();
     await admin.getByLabel('Status',{exact:true}).selectOption('false');
     await admin.getByRole('button',{name:'Save changes',exact:true}).click();
     await admin.getByRole('status').filter({hasText:'Course saved'}).waitFor();

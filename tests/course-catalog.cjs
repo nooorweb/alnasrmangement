@@ -18,7 +18,7 @@ const marker = 'QA Catalog ' + Date.now();
   const errors = [];
   for (const page of [admin, website]) page.on('pageerror', error => errors.push(error.message));
   let token, fixture;
-  const row = name => admin.getByRole('row').filter({ has: admin.getByText(name, { exact: true }) });
+  const courseCard = name => admin.getByRole('article', { name, exact: true });
   const save = async () => {
     await admin.getByRole('button', { name: 'Save changes', exact: true }).click();
     await admin.getByRole('status').filter({ hasText: 'Course saved' }).waitFor();
@@ -43,7 +43,15 @@ const marker = 'QA Catalog ' + Date.now();
       assert.equal(records.filter(c => c.slug === source.slug).length, 1, source.name + ' must appear once in admin');
     }
     await admin.getByRole('link', { name: 'Courses', exact: true }).click();
-    for (const course of baseline) await row(course.name).waitFor();
+    for (const course of baseline) {
+      const card = courseCard(course.name);
+      await card.waitFor();
+      assert.equal(await card.getByRole('button', { name: 'Edit', exact: true }).count(), 1);
+      if (course.image_url) assert.equal(await card.locator('img').getAttribute('src'), course.image_url);
+      else await card.getByRole('img', { name: 'No image uploaded for ' + course.name, exact: true }).waitFor();
+    }
+    assert.equal(await admin.getByRole('link', { name: 'Enroll student', exact: true }).count(), 0);
+    assert.equal(await admin.getByRole('button', { name: 'Enroll student', exact: true }).count(), 0);
     for (const route of ['/', '/courses']) {
       await website.goto(websiteURL + route);
       for (const course of baseline) {
@@ -57,7 +65,7 @@ const marker = 'QA Catalog ' + Date.now();
       assert.equal(Number(actual.fee), Number(source.fee));
       assert.equal(actual.duration, source.duration);
       assert.equal(actual.start_date, source.start_date || null);
-      await row(actual.name).getByRole('button', { name: 'View', exact: true }).click();
+      await courseCard(actual.name).getByRole('button', { name: 'View', exact: true }).click();
       assert.equal(await admin.locator('.course-description').innerText(), source.description);
       await admin.getByRole('button', { name: 'Close details', exact: true }).click();
       await website.goto(websiteURL + '/courses/' + slug);
@@ -76,7 +84,7 @@ const marker = 'QA Catalog ' + Date.now();
     await save();
     fixture = (await publicCatalog()).find(c => c.name === marker);
     assert.ok(fixture);
-    await row(marker).getByRole('button', { name: 'Edit', exact: true }).click();
+    await courseCard(marker).getByRole('button', { name: 'Edit', exact: true }).click();
     await admin.getByLabel('Course fee (blank if unannounced)', { exact: true }).fill('13000.75');
     await admin.getByLabel('Duration (blank if unannounced)', { exact: true }).fill('5 weeks');
     await admin.getByLabel('Schedule (blank if unannounced)', { exact: true }).fill('Afternoon practice');
@@ -127,11 +135,11 @@ const marker = 'QA Catalog ' + Date.now();
     }
     console.log('PASS: every menu item and sign out remain accessible on desktop, mobile and short screens; no horizontal overflow.');
     await admin.setViewportSize({ width: 1440, height: 900 });
-    await row(marker).getByRole('button', { name: 'Edit', exact: true }).click();
+    await courseCard(marker).getByRole('button', { name: 'Edit', exact: true }).click();
     await admin.getByLabel('Status', { exact: true }).selectOption('false');
     await save();
     assert.equal((await publicCatalog()).filter(c => c.id === fixture.id).length, 0);
-    await row(marker).waitFor();
+    await courseCard(marker).waitFor();
     const hiddenPage = await website.goto(websiteURL + '/courses/' + fixture.slug);
     assert.equal(hiddenPage.status(), 404);
     assert.deepEqual(errors, []);
