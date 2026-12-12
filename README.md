@@ -15,7 +15,7 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
 
     alNasir mangment/
       backend/
-        app/Http/Controllers/    Authentication, courses, students, enrollments, finance
+        app/Http/Controllers/    Authentication, courses, students, enrollments, certificates, finance
         app/Http/Middleware/     Active administrator check
         app/Models/              Database records and relationships
         app/Services/            Enrollment, billing and decimal money calculations
@@ -23,7 +23,7 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
         config/
         database/migrations/     Clean Al-Nasr schema
         database/seeders/        Ten courses and hostel settings
-        public/admin/           Built React dashboard and logo
+        public/admin/           Built React dashboard, logo and certificate template
         routes/                 Public catalog/application and protected admin API
         storage/app/public/     Uploaded course images
         tests/                  Backend feature tests
@@ -33,8 +33,8 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
         composer.lock
         phpunit.xml
       frontend/
-        public/logo.png
-        src/components/         Adapted layout and two-copy receipt
+        public/logo.png and certificate-template.jpeg
+        src/components/         Adapted layout, two-copy receipt and certificate preview
         src/App.jsx             Login, dashboard and admin profile
         src/Records.jsx         Courses, students and enrollments
         src/Finance.jsx         Bills, payments, receipts and hostel rates
@@ -96,6 +96,14 @@ Approve an enrollment before creating a bill.
 - Bills can be edited provided their total stays above amounts already paid.
 - Payments are recorded once using a request key. Issued receipts preserve the amounts and balance at the time of payment.
 - After recording a payment in Fees, choose Print receipt. The print layout includes student and office copies.
+
+## Certificates
+
+The Certificates page lists completed enrollments, with student/course filters, free-text search and server-side pagination. Issue a certificate from the enrollment list, then preview and print or save it as a PDF. Each enrollment can have one issued certificate; its number and student, course and enrollment details are saved in the backend snapshot. Issued enrollments cannot be deleted.
+
+The protected admin API provides `GET /api/admin/certificates/enrollments`, `GET /api/admin/certificates` and `POST /api/admin/certificates`. The frontend bundles `frontend/public/certificate-template.jpeg`, copied from the Management project, so rendering does not depend on that repository at runtime.
+
+The Management artwork itself is branded “Global English Language & Computer Academy, Bannu.” It is preserved as requested; replace it with an Al-Nasr-approved version before issuing certificates if that branding is not intended.
 
 ## Checks
 

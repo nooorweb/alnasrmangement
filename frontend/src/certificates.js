@@ -1,4 +1,4 @@
-export const CERTIFICATE_TEMPLATE_URL = 'https://raw.githubusercontent.com/nooorweb/mangement/0ce83849f70fe7d2d6d19594e485ba6abd527e46/backend/certificate%20template/certificate.jpeg';
+export const CERTIFICATE_TEMPLATE_URL = `${import.meta.env?.BASE_URL || '/'}certificate-template.jpeg`;
 
 export function certificateDate(value) {
   if (!value) return '—';
