@@ -22,17 +22,24 @@ export function Courses() {
   const selectedCourse=editor.records.data?.find(course=>String(course.id)===String(viewingCourse));
   const courseEnrollments=enrollments.data?.filter(row=>String(row.course_id)===String(viewingCourse)&&['enrolled','completed'].includes(row.status)) || [];
   const [viewing,setViewing]=useState(null);
-  function edit(course) { setViewing(null); editor.edit(course); }
+  const [imageFile,setImageFile]=useState(null),[imagePreview,setImagePreview]=useState(null);
+  useEffect(()=>{
+    const url=imageFile ? URL.createObjectURL(imageFile) : null;
+    setImagePreview(url);
+    return ()=>{if(url)URL.revokeObjectURL(url);};
+  },[imageFile]);
+  function edit(course) { setViewing(null); setImageFile(null); editor.edit(course); }
   function view(course) { editor.setEditing(null); setViewing(course); window.scrollTo({top:0,behavior:'smooth'}); }
   async function submit(event) {
     event.preventDefault(); editor.setBusy(true);editor.setError('');editor.setErrors({});
-    const form=event.currentTarget, values=Object.fromEntries(new FormData(form)), image=values.image;
+    const form=event.currentTarget, values=Object.fromEntries(new FormData(form)), image=imageFile;
     delete values.image;values.is_active=values.is_active==='true';
     for(const key of ['fee','seats','duration','schedule','fee_note','start_date'])if(values[key]==='')values[key]=null;
     try {
       const saved=await api('courses'+(editor.editing.id ? '/'+editor.editing.id : ''),{method:editor.editing.id?'PUT':'POST',body:values});
       editor.setEditing(saved);
       if(image?.size){const upload=new FormData();upload.append('image',image);await api('courses/'+saved.id+'/image',{method:'POST',body:upload});}
+      setImageFile(null);
       editor.done('Course saved. The website will show the current information on its next load.');
     }catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
@@ -61,7 +68,8 @@ export function Courses() {
       <Field label="Seats (blank if unannounced)" name="seats" type="number" min="1" step="1" defaultValue={editor.editing.seats ?? ''} errors={editor.errors}/>
       <Field label="Start date (optional)" name="start_date" type="date" defaultValue={editor.editing.start_date || ''} errors={editor.errors}/>
       <Field label="Status" name="is_active" errors={editor.errors}><select name="is_active" defaultValue={String(editor.editing.is_active)}><option value="true">Active</option><option value="false">Inactive</option></select></Field>
-      <Field label="Course image (JPEG, PNG or WebP; up to 2 MB)" name="image" type="file" accept="image/jpeg,image/png,image/webp" errors={editor.errors}/>
+      <Field label="Course image (JPEG, PNG or WebP; up to 2 MB)" name="image" type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>setImageFile(event.target.files?.[0] || null)} errors={editor.errors}/>
+      <div className="full-width">{(imagePreview || editor.editing.image_url) && <img className="course-image" src={imagePreview || editor.editing.image_url} alt="Course image preview"/>}<p className="help">One image per course, shown on its website card. Uploading a new image replaces the current one. Leave the image field blank to keep it.</p></div>
       <Field label="Description and course content" name="description" className="full-width" errors={editor.errors}><textarea name="description" rows="12" required maxLength={30000} placeholder="Include the course overview, learning outline, highlights and eligibility here." defaultValue={editor.editing.description}/></Field>
       <FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
