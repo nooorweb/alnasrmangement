@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BookOpen, Pencil } from 'lucide-react';
 import { money } from '../api';
 
-export default function CourseCard({ course, onEdit, onView, onViewStudents, onDelete }) {
+export default function CourseCard({ course, onEdit, onDelete }) {
   const [failedImage,setFailedImage]=useState(null);
   const hasImage=course.image_url && course.image_url!==failedImage;
   const titleId='course-'+course.id+'-title';
@@ -19,8 +19,7 @@ export default function CourseCard({ course, onEdit, onView, onViewStudents, onD
     <div className="admin-course-price"><strong>{money(course.fee)}</strong>{course.fee!=null && <span>{course.billing_basis}</span>}</div>
     <div className="admin-course-actions">
       <button type="button" className="primary" onClick={onEdit}>Edit</button>
-      <button type="button" onClick={onView}>View</button>
-      <div className="admin-course-secondary"><button type="button" onClick={onViewStudents}>View students</button><button type="button" className="danger-text" onClick={onDelete}>Delete</button></div>
+      <button type="button" className="danger-text" onClick={onDelete}>Delete</button>
     </div>
   </article>;
 }

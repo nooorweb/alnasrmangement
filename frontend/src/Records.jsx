@@ -21,20 +21,13 @@ export function Courses() {
   const [search,setSearch]=useState(''),[page,setPage]=useState(1);
   const filtered=editor.records.data?.filter(course=>JSON.stringify(course).toLowerCase().includes(search.toLowerCase())) || [];
   const pages=Math.max(1,Math.ceil(filtered.length/12)),current=Math.min(page,pages);
-  const enrollments=useRecords('enrollments',editor.version);
-  const [viewingCourse,setViewingCourse]=useState(null);
-  useEffect(()=>{if(viewingCourse)document.getElementById('course-students')?.scrollIntoView({block:'start'});},[viewingCourse]);
-  const selectedCourse=editor.records.data?.find(course=>String(course.id)===String(viewingCourse));
-  const courseEnrollments=enrollments.data?.filter(row=>String(row.course_id)===String(viewingCourse)&&['enrolled','completed'].includes(row.status)) || [];
-  const [viewing,setViewing]=useState(null);
   const [imageFile,setImageFile]=useState(null),[imagePreview,setImagePreview]=useState(null);
   useEffect(()=>{
     const url=imageFile ? URL.createObjectURL(imageFile) : null;
     setImagePreview(url);
     return ()=>{if(url)URL.revokeObjectURL(url);};
   },[imageFile]);
-  function edit(course) { setViewing(null); setImageFile(null); editor.edit(course); }
-  function view(course) { editor.setEditing(null); setViewing(course); window.scrollTo({top:0,behavior:'smooth'}); }
+  function edit(course) { setImageFile(null); editor.edit(course); }
   async function submit(event) {
     event.preventDefault(); editor.setBusy(true);editor.setError('');editor.setErrors({});
     const form=event.currentTarget, values=Object.fromEntries(new FormData(form)), image=imageFile;
@@ -49,17 +42,6 @@ export function Courses() {
     }catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
   return <><div className="page-heading"><div><h1>Courses</h1><p>Manage the courses shown on the website. Active courses are public; inactive courses stay in admin.</p></div><button className="primary" onClick={()=>edit({...initialCourse})}>Add course</button></div><Alert error={editor.error || editor.records.error} message={editor.message}/>
-    {viewing && <section className="panel" aria-label="Course details"><div className="page-heading"><h2>{viewing.name}</h2><div className="row-actions"><button onClick={()=>edit(viewing)}>Edit course</button><button onClick={()=>setViewing(null)}>Close details</button></div></div>
-      {viewing.image_url && <img className="course-image" src={viewing.image_url} alt={viewing.name}/>}
-      <dl className="course-details">{[
-        ['Duration',viewing.duration || 'To be announced'],['Schedule',viewing.schedule || 'To be announced'],
-        ['Course fee',money(viewing.fee)],['Admission fee',money(viewing.admission_fee)],['Billing basis',viewing.billing_basis],
-        ['Mode',viewing.mode==='both'?'Online and physical':viewing.mode==='online'?'Online':'Physical'],
-        ['Seats',viewing.seats ?? 'To be announced'],['Start date',viewing.start_date ? new Date(viewing.start_date+'T00:00:00').toLocaleDateString('en-PK',{day:'numeric',month:'long',year:'numeric'}) : 'To be announced'],
-        ['Status',viewing.is_active?'Shown on website':'Hidden from website'],
-      ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      {viewing.fee_note && <p>{viewing.fee_note}</p>}<h3>Description and course content</h3><div className="course-description">{viewing.description}</div>
-    </section>}
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}>
       <h2 className="full-width">{editor.editing.id?'Edit course':'New course'}</h2>
       <Field label="Course name" name="name" required defaultValue={editor.editing.name} errors={editor.errors}/>
@@ -80,13 +62,10 @@ export function Courses() {
     </form>}
     {editor.records.data ? <>
       <div className="admin-course-toolbar"><label>Search courses<input type="search" value={search} onChange={event=>{setSearch(event.target.value);setPage(1);}}/></label><span>{filtered.length} {filtered.length===1?'course':'courses'}</span></div>
-      <div className="admin-course-grid">{filtered.slice((current-1)*12,current*12).map(course=><CourseCard key={course.id} course={course} onEdit={()=>edit(course)} onView={()=>view(course)} onViewStudents={()=>setViewingCourse(course.id)} onDelete={()=>editor.remove(course)}/>)}</div>
+      <div className="admin-course-grid">{filtered.slice((current-1)*12,current*12).map(course=><CourseCard key={course.id} course={course} onEdit={()=>edit(course)} onDelete={()=>editor.remove(course)}/>)}</div>
       {!filtered.length && <p className="panel empty">{search?'No courses match your search.':'No courses yet. Add your first course.'}</p>}
       {pages>1 && <div className="pagination"><button disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><span>{current} / {pages}</span><button disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button></div>}
     </> : !editor.records.error && <p role="status">Loading courses…</p>}
-    {viewingCourse && <section id="course-students" className="panel related-records"><div className="page-heading"><div><h2>{selectedCourse?.name || 'Course'} · enrolled students</h2><p>Students currently enrolled in or who completed this course.</p></div><button onClick={()=>setViewingCourse(null)}>Close</button></div>
-      <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Student','Contact','Enrollment','Status']} rows={courseEnrollments} empty="No enrolled students for this course." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.student.city}</small></td><td>{row.student.phone}<small>{row.student.email}</small></td><td>{row.reference}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
-    </section>}
   </>;
 }
 export function Students() {
