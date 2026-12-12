@@ -1,5 +1,6 @@
 <?php
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\StudentController;
@@ -27,6 +28,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::post('/enrollments',[EnrollmentController::class,'store']);
     Route::put('/enrollments/{enrollment}',[EnrollmentController::class,'update']);
     Route::delete('/enrollments/{enrollment}',[EnrollmentController::class,'destroy']);
+    Route::get('/certificates/enrollments',[CertificateController::class,'enrollments']);
+    Route::get('/certificates',[CertificateController::class,'index']);
+    Route::post('/certificates',[CertificateController::class,'store']);
     Route::get('/fees',[FinanceController::class,'index']);
     Route::post('/fees',[FinanceController::class,'store']);
     Route::put('/fees/{fee}',[FinanceController::class,'update']);

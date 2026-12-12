@@ -1,73 +1,131 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createCertificate, readCertificates, saveCertificate } from './certificates';
+import { api } from './api';
 import { Alert, Table, useRecords } from './ui';
 import CertificatePreview from './components/CertificatePreview';
 
+const PAGE_SIZE = 10;
+
+function pageQuery(page, filters) {
+  const params = new URLSearchParams({ page: String(page), per_page: String(PAGE_SIZE) });
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+  return params.toString();
+}
+
+function Pagination({ page, lastPage, onChange }) {
+  if (lastPage <= 1) return null;
+  return <div className="pagination" aria-label="Pagination">
+    <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</button>
+    <span>Page {page} of {lastPage}</span>
+    <button type="button" disabled={page >= lastPage} onClick={() => onChange(page + 1)}>Next</button>
+  </div>;
+}
+
 export default function Certificates() {
-  const enrollments = useRecords('enrollments');
-  const completed = (enrollments.data || []).filter(row => row.status === 'completed');
-  const students = useMemo(() => [...new Map(completed.map(row => [String(row.student_id), row.student])).values()], [enrollments.data]);
-  const [studentId, setStudentId] = useState('');
-  const [enrollmentId, setEnrollmentId] = useState('');
-  const [records, setRecords] = useState([]);
-  const [storageError, setStorageError] = useState('');
-  const [pageError, setPageError] = useState('');
-  const [preview, setPreview] = useState(null);
+  const courses = useRecords('courses');
+  const students = useRecords('students');
   const [search, setSearch] = useState('');
-  const [courseFilter, setCourseFilter] = useState('');
+  const [courseId, setCourseId] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const [candidatePage, setCandidatePage] = useState(1);
+  const [certificatePage, setCertificatePage] = useState(1);
+  const [candidates, setCandidates] = useState({ data: [], current_page: 1, last_page: 1, total: 0 });
+  const [issued, setIssued] = useState({ data: [], current_page: 1, last_page: 1, total: 0 });
+  const [loadingCandidates, setLoadingCandidates] = useState(true);
+  const [loadingIssued, setLoadingIssued] = useState(true);
+  const [pageError, setPageError] = useState('');
+  const [generatingId, setGeneratingId] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [reload, setReload] = useState(0);
+  const filters = useMemo(() => ({ search: search.trim(), course_id: courseId, student_id: studentId }), [search, courseId, studentId]);
 
   useEffect(() => {
-    try { setRecords(readCertificates()); }
-    catch (cause) { setStorageError(cause.message); }
-  }, []);
+    let active = true;
+    setLoadingCandidates(true);
+    api(`certificates/enrollments?${pageQuery(candidatePage, filters)}`).then(data => {
+      if (active) setCandidates(data);
+    }).catch(error => {
+      if (active) setPageError(error.message);
+    }).finally(() => {
+      if (active) setLoadingCandidates(false);
+    });
+    return () => { active = false; };
+  }, [candidatePage, filters, reload]);
+
   useEffect(() => {
-    if (!preview) return;
+    let active = true;
+    setLoadingIssued(true);
+    api(`certificates?${pageQuery(certificatePage, filters)}`).then(data => {
+      if (active) setIssued(data);
+    }).catch(error => {
+      if (active) setPageError(error.message);
+    }).finally(() => {
+      if (active) setLoadingIssued(false);
+    });
+    return () => { active = false; };
+  }, [certificatePage, filters, reload]);
+
+  useEffect(() => {
+    if (!preview) return undefined;
     document.body.classList.add('printing-certificate');
     return () => document.body.classList.remove('printing-certificate');
   }, [preview]);
 
-  const studentCourses = completed.filter(row => String(row.student_id) === String(studentId));
-  const selectedEnrollment = studentCourses.find(row => String(row.id) === String(enrollmentId));
-  const filteredRecords = records.filter(record => (!courseFilter || String(record.course_id) === String(courseFilter))
-    && [record.student_name, record.course_title, record.certificate_number, record.enrollment_reference]
-      .some(value => String(value || '').toLowerCase().includes(search.toLowerCase())));
-  const certificateCourses = [...new Map(records.map(record => [String(record.course_id), { id: record.course_id, name: record.course_title }])).values()];
+  function updateFilter(setter, value) {
+    setter(value);
+    setCandidatePage(1);
+    setCertificatePage(1);
+  }
 
-  function generate(enrollment) {
+  async function generate(enrollment) {
     setPageError('');
+    setGeneratingId(enrollment.id);
     try {
-      const certificate = createCertificate(enrollment);
-      setRecords(saveCertificate(certificate));
+      const certificate = await api('certificates', { method: 'POST', body: { enrollment_id: enrollment.id } });
       setPreview(certificate);
-      setStudentId('');
-      setEnrollmentId('');
-    } catch (cause) {
-      setPageError(cause.message);
+      setReload(value => value + 1);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setGeneratingId(null);
     }
   }
 
+  function printCertificate() {
+    window.print();
+  }
+
   return <div className="certificate-screen">
-    <div className="page-heading"><div><h1>Certificates</h1><p>Generate, preview, and manage certificates for completed courses.</p></div>
-      <a className="button" href="#generated-certificates">View generated records</a>
-    </div>
-    <Alert error={storageError || pageError || enrollments.error}/>
-    <p className="certificate-storage-note">Generated certificate records are saved in this browser only and are not shared across devices.</p>
-    <form className="panel form-grid" onSubmit={event => { event.preventDefault(); if (selectedEnrollment) generate(selectedEnrollment); }}>
-      <h2 className="full-width">Generate a certificate</h2>
-      <label className="field"><span>Student</span><select value={studentId} onChange={event => { setStudentId(event.target.value); setEnrollmentId(''); }} required><option value="">Choose a completed student</option>{students.map(student => <option value={student.id} key={student.id}>{student.full_name}</option>)}</select></label>
-      <label className="field"><span>Course</span><select value={enrollmentId} onChange={event => setEnrollmentId(event.target.value)} required disabled={!studentId}><option value="">Choose a completed course</option>{studentCourses.map(row => <option value={row.id} key={row.id}>{row.course.name} · {row.reference}</option>)}</select></label>
-      {enrollments.data && !completed.length && <p className="full-width">No completed enrollments are available yet. Complete an enrollment before generating a certificate.</p>}
-      <div className="form-actions"><button className="primary" disabled={!selectedEnrollment}>Generate and preview</button></div>
-    </form>
-    <section className="panel" id="generated-certificates"><div className="page-heading"><div><h2>Generated certificates</h2><p>Preview or print certificates already issued from this browser.</p></div></div><div className="certificate-record-filters">
-      <label className="field certificate-search"><span>Search certificates</span><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Student, enrollment, or certificate number"/></label>
-      <label className="field"><span>Course</span><select value={courseFilter} onChange={event=>setCourseFilter(event.target.value)}><option value="">All courses</option>{certificateCourses.map(course=><option key={course.id} value={course.id}>{course.name}</option>)}</select></label>
-    </div>
-      <Table columns={['Certificate no.','Student','Course','Enrollment','Issued','Status','Actions']} rows={filteredRecords} empty="No generated certificates in this browser." render={row=><tr key={row.id}><td>{row.certificate_number}</td><td>{row.student_name}</td><td>{row.course_title}</td><td>{row.enrollment_reference}</td><td>{row.issued_date}</td><td><span className="badge active">{row.status}</span></td><td><div className="row-actions"><button onClick={()=>setPreview(row)}>Preview</button><button className="primary" onClick={()=>setPreview(row)}>Print / save PDF</button></div></td></tr>}/></section>
+    <div className="page-heading"><div><h1>Certificates</h1><p>Issue and print certificates for completed enrollments. Issued records are saved by the academy.</p></div></div>
+    <Alert error={pageError || courses.error || students.error}/>
+    <section className="panel certificate-controls" aria-label="Search completed enrollments">
+      <h2>Find completed enrollments</h2>
+      <div className="certificate-filter-grid">
+        <label className="field"><span>Search students or enrollment number</span><input type="search" value={search} onChange={event => updateFilter(setSearch, event.target.value)} placeholder="Student, phone, course, or enrollment no."/></label>
+        <label className="field"><span>Course</span><select value={courseId} onChange={event => updateFilter(setCourseId, event.target.value)}><option value="">All courses</option>{courses.data?.map(course => <option value={course.id} key={course.id}>{course.name}</option>)}</select></label>
+        <label className="field"><span>Student</span><select value={studentId} onChange={event => updateFilter(setStudentId, event.target.value)}><option value="">All students</option>{students.data?.map(student => <option value={student.id} key={student.id}>{student.full_name} · {student.phone}</option>)}</select></label>
+      </div>
+    </section>
+
+    <section className="panel certificate-list-panel">
+      <div className="page-heading"><div><h2>Ready to issue</h2><p>{candidates.total} completed {candidates.total === 1 ? 'enrollment' : 'enrollments'} match these filters.</p></div></div>
+      {loadingCandidates ? <p role="status">Loading completed enrollments…</p> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters." render={row => <tr key={row.id}>
+        <td><strong>{row.reference}</strong></td><td><strong>{row.student.full_name}</strong><small>{row.student.father_name || 'Father / guardian not recorded'}</small></td><td>{row.student.phone}<small>{row.student.email || '—'}</small></td><td>{row.course.name}</td><td>{row.course.duration || '—'}</td><td>{row.start_date || '—'}</td><td><button className="primary" type="button" disabled={generatingId !== null} onClick={() => generate(row)}>{generatingId === row.id ? 'Generating…' : 'Generate certificate'}</button></td>
+      </tr>}/>}
+      <Pagination page={candidates.current_page || candidatePage} lastPage={candidates.last_page || 1} onChange={setCandidatePage}/>
+    </section>
+
+    <section className="panel certificate-list-panel">
+      <div className="page-heading"><div><h2>Issued certificates</h2><p>Certificates are stored with a snapshot of the student, course, and enrollment details at issue time.</p></div></div>
+      {loadingIssued ? <p role="status">Loading issued certificates…</p> : <Table columns={['Certificate no.','Student','Course','Enrollment','Issued','Status','Action']} rows={issued.data} empty="No certificates have been issued for these filters." render={row => <tr key={row.id}>
+        <td><strong>{row.certificate_number}</strong></td><td>{row.student_name}</td><td>{row.course_title}</td><td>{row.enrollment_reference}</td><td>{row.issued_date}</td><td><span className="badge active">{row.status}</span></td><td><button type="button" onClick={() => setPreview(row)}>Preview / print</button></td>
+      </tr>}/>}
+      <Pagination page={issued.current_page || certificatePage} lastPage={issued.last_page || 1} onChange={setCertificatePage}/>
+    </section>
+
     {preview && <div className="certificate-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="certificate-preview-title">
-      <div className="certificate-modal-header no-print"><h2 id="certificate-preview-title">Certificate preview</h2><button onClick={()=>setPreview(null)}>Close</button></div>
+      <div className="certificate-modal-header no-print"><h2 id="certificate-preview-title">Certificate preview</h2><button type="button" onClick={() => setPreview(null)}>Close</button></div>
       <CertificatePreview certificate={preview}/>
-      <div className="certificate-modal-actions no-print"><button onClick={()=>setPreview(null)}>Close</button><button className="primary" onClick={()=>window.print()}>Print / save PDF</button></div>
+      <div className="certificate-modal-actions no-print"><button type="button" onClick={() => setPreview(null)}>Close</button><button className="primary" type="button" onClick={printCertificate}>Print / save PDF</button></div>
     </div>}
   </div>;
 }
