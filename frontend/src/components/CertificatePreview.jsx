@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { CERTIFICATE_TEMPLATE_URL, certificateDate } from '../certificates';
 import '../styles/documents.css';
 import '../styles/certificate.css';
@@ -23,5 +24,9 @@ export default function CertificatePreview({ certificate }) {
       <span>{certificate.student_phone || null}{certificate.student_city ? ` · ${certificate.student_city}` : ''}</span>
       {certificate.student_email && <span>{certificate.student_email}</span>}
     </div>
+    {certificate.verification_url && <a className="certificate-qr" href={certificate.verification_url} target="_blank" rel="noopener noreferrer" aria-label="Open certificate verification page">
+      <QRCodeSVG value={certificate.verification_url} size={160} level="H" includeMargin title="Scan to verify this certificate"/>
+      <span>Scan to verify</span>
+    </a>}
   </article>;
 }

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
 import { CERTIFICATE_TEMPLATE_URL, certificateDate } from '../src/certificates.js';
 
 test('certificate dates are formatted in Pakistan time without changing the saved date', () => {
@@ -10,4 +13,13 @@ test('certificate dates are formatted in Pakistan time without changing the save
 
 test('certificate preview uses the bundled Management project template', () => {
   assert.match(CERTIFICATE_TEMPLATE_URL, /\/certificate-template\.jpeg$/);
+});
+
+test('certificate verification URL renders as a QR image', () => {
+  const markup = renderToStaticMarkup(React.createElement(QRCodeSVG, {
+    value: 'https://alnasrenglishacademy.com/verify/AN-CERT-20261212-TEST1234',
+    level: 'H',
+  }));
+  assert.match(markup, /^<svg /);
+  assert.match(markup, /<path /);
 });

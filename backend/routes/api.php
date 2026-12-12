@@ -12,6 +12,7 @@ Route::get('/courses',[CourseController::class,'index']);
 Route::get('/courses/{slug}',[CourseController::class,'show']);
 Route::post('/enrollments',[EnrollmentController::class,'storePublic'])->middleware('throttle:10,1');
 Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle:20,1');
+Route::get('/certificates/verify/{certificateNumber}',[CertificateController::class,'verify'])->where('certificateNumber','[A-Za-z0-9-]+')->middleware('throttle:60,1');
 Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveAdmin::class])->group(function () {
     Route::post('/logout',[AuthController::class,'logout']);
     Route::match(['get','put'],'/profile',[AuthController::class,'profile']);

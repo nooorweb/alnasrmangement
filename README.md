@@ -101,7 +101,7 @@ Approve an enrollment before creating a bill.
 
 The Certificates page lists completed enrollments, with student/course filters, free-text search and server-side pagination. Issue a certificate from the enrollment list, then preview and print or save it as a PDF. Each enrollment can have one issued certificate; its number and student, course and enrollment details are saved in the backend snapshot. Issued enrollments cannot be deleted.
 
-The protected admin API provides `GET /api/admin/certificates/enrollments`, `GET /api/admin/certificates` and `POST /api/admin/certificates`. The frontend bundles `frontend/public/certificate-template.jpeg`, copied from the Management project, so rendering does not depend on that repository at runtime.
+The protected admin API provides `GET /api/admin/certificates/enrollments`, `GET /api/admin/certificates` and `POST /api/admin/certificates`. The public `GET /api/certificates/verify/{certificateNumber}` endpoint verifies issued certificate records and returns only certificate identity/course details. Each generated certificate includes a QR code linking to `WEBSITE_URL/verify/{certificateNumber}`; the Al-Nasr public website resolves that page against this API. The frontend bundles `frontend/public/certificate-template.jpeg`, copied from the Management project, so rendering does not depend on that repository at runtime.
 
 The Management artwork itself is branded “Global English Language & Computer Academy, Bannu.” It is preserved as requested; replace it with an Al-Nasr-approved version before issuing certificates if that branding is not intended.
 

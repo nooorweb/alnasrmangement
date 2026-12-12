@@ -97,12 +97,41 @@ class CertificateController
         return response()->json($this->present($certificate), $created ? 201 : 200);
     }
 
+    public function verify(string $certificateNumber)
+    {
+        $certificate = Certificate::where('certificate_number', $certificateNumber)->first();
+        if (!$certificate) {
+            return response()->json([
+                'valid' => false,
+                'status' => 'not_found',
+                'message' => 'No issued certificate matches this number.',
+            ], 404);
+        }
+
+        $snapshot = $certificate->snapshot ?? [];
+        return [
+            'valid' => true,
+            'status' => 'verified',
+            'message' => 'This certificate is valid.',
+            'certificate' => [
+                'certificate_number' => $certificate->certificate_number,
+                'enrollment_reference' => $snapshot['enrollment_reference'] ?? null,
+                'student_name' => $snapshot['student_name'] ?? null,
+                'father_name' => $snapshot['father_name'] ?? null,
+                'course_title' => $snapshot['course_title'] ?? null,
+                'course_duration' => $snapshot['course_duration'] ?? null,
+                'issued_date' => $certificate->issued_at->format('Y-m-d'),
+            ],
+        ];
+    }
+
     private function present(Certificate $certificate): array
     {
         return array_merge($certificate->snapshot ?? [], [
             'id' => $certificate->id,
             'certificate_number' => $certificate->certificate_number,
             'issued_date' => $certificate->issued_at->format('Y-m-d'),
+            'verification_url' => rtrim(config('app.website_url'), '/').'/verify/'.rawurlencode($certificate->certificate_number),
             'status' => 'generated',
         ]);
     }
