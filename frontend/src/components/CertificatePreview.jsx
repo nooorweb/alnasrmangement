@@ -24,6 +24,7 @@ export default function CertificatePreview({ certificate }) {
       <span><small>Course duration</small><strong>{certificate.course_duration || 'Not specified'}</strong></span>
       <span><small>Study mode</small><strong>{certificate.mode || '—'}</strong></span>
       <span><small>Student</small><strong>{certificate.student_phone || '—'}{certificate.student_city ? ` · ${certificate.student_city}` : ''}</strong></span>
+      {certificate.student_email && <span><small>Email</small><strong>{certificate.student_email}</strong></span>}
       {certificate.start_date && <span><small>Course start date</small><strong>{certificateDate(certificate.start_date)}</strong></span>}
     </div>
     <div className="certificate-template-signatures"><span>Director</span><span>Authorized signature</span></div>
