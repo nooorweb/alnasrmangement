@@ -3,10 +3,10 @@ const course = { id:1, name:'Sample English course', description:'Sample course 
 const student = { id:1, full_name:'Sample Student', father_name:'Sample Guardian', phone:'00000000000', email:'student@example.invalid', city:'Sample city', address:'', status:'active', enrollments_count:2 };
 const enrollment = { id:1, student_id:1, course_id:1, reference:'PREVIEW-001', student, course, mode:'physical', status:'enrolled', preferred_schedule:'', start_date:null, notes:'' };
 const completedEnrollment = { ...enrollment, id:2, reference:'PREVIEW-002', status:'completed', start_date:'2026-11-01' };
-const receipt = { id:1, receipt_number:'PREVIEW-001', payment_date:'2026-12-11', method:'cash', amount:'500.00', receipt_snapshot:{ academy:'Al-Nasr Academy — sample receipt', student_name:student.full_name, enrollment_reference:enrollment.reference, course_name:course.name, billing_period:'2026-12', tuition_amount:'1000.00', admission_amount:'0.00', food_amount:'0.00', rent_amount:'0.00', discount:'0.00', total_amount:'1000.00', paid_to_date:'500.00', remaining:'500.00', received_by:previewUser.name } };
+const payment = { id:1, receipt_number:'PREVIEW-001', payment_date:'2026-12-11', method:'cash', amount:'500.00' };
 const records = {
-  profile:previewUser, courses:[course], students:[student], enrollments:[enrollment,completedEnrollment], receipts:[receipt],
-  fees:[{id:1,enrollment_id:1,enrollment,billing_period:'2026-12',course_name:course.name,tuition_amount:'1000.00',admission_amount:'0.00',food_amount:'0.00',rent_amount:'0.00',discount:'0.00',total_amount:'1000.00',paid:'500.00',remaining:'500.00',payments:[{id:1,receipt_number:receipt.receipt_number,payment_date:receipt.payment_date,amount:receipt.amount,method:receipt.method}]}],
+  profile:previewUser, courses:[course], students:[student], enrollments:[enrollment,completedEnrollment],
+  fees:[{id:1,enrollment_id:1,enrollment,billing_period:'2026-12',course_name:course.name,tuition_amount:'1000.00',admission_amount:'0.00',food_amount:'0.00',rent_amount:'0.00',discount:'0.00',total_amount:'1000.00',paid:'500.00',remaining:'500.00',payments:[payment]}],
   hostel:{food_fee:'1500.00',rent_fee:'1000.00',class_fee:'1000.00',admission_fee:'0.00'},
 };
 

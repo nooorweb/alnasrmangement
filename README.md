@@ -95,7 +95,7 @@ Approve an enrollment before creating a bill.
 - Set a fixed discount amount. Partial payments reduce the remaining balance; overpayments are rejected.
 - Bills can be edited provided their total stays above amounts already paid.
 - Payments are recorded once using a request key. Issued receipts preserve the amounts and balance at the time of payment.
-- Open Receipts, select a receipt and choose Print receipt. The print layout includes student and office copies.
+- After recording a payment in Fees, choose Print receipt. The print layout includes student and office copies.
 
 ## Checks
 

@@ -1,7 +1,6 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Fee;
-use App\Models\Payment;
 use App\Models\HostelSetting;
 use App\Services\BillingService;
 use Illuminate\Http\Request;
@@ -34,7 +33,6 @@ class FinanceController
         ]);
         return response()->json($billing->pay($fee,$data,$request->user()),201);
     }
-    public function receipts() { return Payment::latest()->get(); }
     public function hostel(Request $request)
     {
         $settings = HostelSetting::with('course')->firstOrFail();

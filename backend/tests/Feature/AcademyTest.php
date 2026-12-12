@@ -45,7 +45,7 @@ class AcademyTest extends TestCase
     }
     public function test_admin_username_authenticates_with_requested_password_and_issues_a_real_token(): void
     {
-        foreach (['courses', 'students', 'enrollments', 'fees', 'receipts', 'hostel'] as $resource) {
+        foreach (['courses', 'students', 'enrollments', 'fees', 'hostel'] as $resource) {
             $this->getJson('/api/admin/'.$resource)->assertUnauthorized();
         }
         $this->postJson('/api/admin/courses', [])->assertUnauthorized();
@@ -56,7 +56,7 @@ class AcademyTest extends TestCase
         $login = $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'admin'])
             ->assertOk()->assertJsonPath('user.id', $account->id)->assertJsonMissingPath('user.password')->json();
         $this->withToken($login['token']);
-        foreach (['profile', 'courses', 'students', 'enrollments', 'fees', 'receipts', 'hostel'] as $resource) {
+        foreach (['profile', 'courses', 'students', 'enrollments', 'fees', 'hostel'] as $resource) {
             $this->getJson('/api/admin/'.$resource)->assertOk();
         }
         $this->postJson('/api/admin/logout')->assertOk();

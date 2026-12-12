@@ -80,7 +80,7 @@ test('public preview uses sample records, isolates reads, and blocks all writes 
   globalThis.fetch = () => { throw new Error('Preview must not contact production'); };
   const { api, PREVIEW_MODE } = await client('/api', true);
   assert.equal(PREVIEW_MODE, true);
-  for (const path of ['courses','students','enrollments','fees','receipts','hostel','profile']) assert.ok(await api(path));
+  for (const path of ['courses','students','enrollments','fees','hostel','profile']) assert.ok(await api(path));
   const courses = await api('courses');
   courses[0].name = 'Changed locally';
   assert.equal((await api('courses'))[0].name, 'Sample English course');

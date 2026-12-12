@@ -5,7 +5,7 @@ import { api, PREVIEW_MODE } from './api';
 import { previewUser } from './preview';
 import { Alert, Field, FormActions, useRecords } from './ui';
 import { Courses, Students, Enrollments } from './Records';
-import { Fees, Receipts, Hostel } from './Finance';
+import { Fees, Hostel } from './Finance';
 import Certificates from './Certificates.jsx';
 
 export default function App() {
@@ -30,7 +30,7 @@ export default function App() {
   return <Layout user={user} logout={logout} preview={PREVIEW_MODE}><Routes>
     <Route path="/" element={<Dashboard/>}/><Route path="/courses" element={<Courses/>}/>
     <Route path="/students" element={<Students/>}/><Route path="/enrollments" element={<Enrollments/>}/>
-    <Route path="/fees" element={<Fees/>}/><Route path="/receipts" element={<Receipts/>}/>
+    <Route path="/fees" element={<Fees/>}/>
     <Route path="/certificates" element={<Certificates/>}/><Route path="/certificates/generated" element={<Navigate to="/certificates" replace/>}/>
     <Route path="/hostel" element={<Hostel/>}/><Route path="/profile" element={<Profile user={user} setUser={setUser}/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
