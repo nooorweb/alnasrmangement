@@ -21,6 +21,9 @@ export function Courses() {
   const [viewingCourse,setViewingCourse]=useState(null);
   const selectedCourse=editor.records.data?.find(course=>String(course.id)===String(viewingCourse));
   const courseEnrollments=enrollments.data?.filter(row=>String(row.course_id)===String(viewingCourse)&&['enrolled','completed'].includes(row.status)) || [];
+  const [viewing,setViewing]=useState(null);
+  function edit(course) { setViewing(null); editor.edit(course); }
+  function view(course) { editor.setEditing(null); setViewing(course); window.scrollTo({top:0,behavior:'smooth'}); }
   async function submit(event) {
     event.preventDefault(); editor.setBusy(true);editor.setError('');editor.setErrors({});
     const form=event.currentTarget, values=Object.fromEntries(new FormData(form)), image=values.image;
@@ -33,7 +36,18 @@ export function Courses() {
       editor.done('Course saved. The website will show the current information on its next load.');
     }catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
-  return <><div className="page-heading"><div><h1>Courses</h1><p>One course catalog for the academy and the website.</p></div><button className="primary" onClick={()=>editor.edit({...initialCourse})}>Add course</button></div><Alert error={editor.error || editor.records.error} message={editor.message}/>
+  return <><div className="page-heading"><div><h1>Courses</h1><p>Manage the courses shown on the website. Active courses are public; inactive courses stay in admin.</p></div><button className="primary" onClick={()=>edit({...initialCourse})}>Add course</button></div><Alert error={editor.error || editor.records.error} message={editor.message}/>
+    {viewing && <section className="panel" aria-label="Course details"><div className="page-heading"><h2>{viewing.name}</h2><div className="row-actions"><button onClick={()=>edit(viewing)}>Edit course</button><button onClick={()=>setViewing(null)}>Close details</button></div></div>
+      {viewing.image_url && <img className="course-image" src={viewing.image_url} alt={viewing.name}/>}
+      <dl className="course-details">{[
+        ['Duration',viewing.duration || 'To be announced'],['Schedule',viewing.schedule || 'To be announced'],
+        ['Course fee',money(viewing.fee)],['Admission fee',money(viewing.admission_fee)],['Billing basis',viewing.billing_basis],
+        ['Mode',viewing.mode==='both'?'Online and physical':viewing.mode==='online'?'Online':'Physical'],
+        ['Seats',viewing.seats ?? 'To be announced'],['Start date',viewing.start_date ? new Date(viewing.start_date+'T00:00:00').toLocaleDateString('en-PK',{day:'numeric',month:'long',year:'numeric'}) : 'To be announced'],
+        ['Status',viewing.is_active?'Shown on website':'Hidden from website'],
+      ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {viewing.fee_note && <p>{viewing.fee_note}</p>}<h3>Description and course content</h3><div className="course-description">{viewing.description}</div>
+    </section>}
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}>
       <h2 className="full-width">{editor.editing.id?'Edit course':'New course'}</h2>
       <Field label="Course name" name="name" required defaultValue={editor.editing.name} errors={editor.errors}/>
@@ -48,10 +62,10 @@ export function Courses() {
       <Field label="Start date (optional)" name="start_date" type="date" defaultValue={editor.editing.start_date || ''} errors={editor.errors}/>
       <Field label="Status" name="is_active" errors={editor.errors}><select name="is_active" defaultValue={String(editor.editing.is_active)}><option value="true">Active</option><option value="false">Inactive</option></select></Field>
       <Field label="Course image (JPEG, PNG or WebP; up to 2 MB)" name="image" type="file" accept="image/jpeg,image/png,image/webp" errors={editor.errors}/>
-      <Field label="Description and course content" name="description" className="full-width" errors={editor.errors}><textarea name="description" rows="9" required defaultValue={editor.editing.description}/></Field>
+      <Field label="Description and course content" name="description" className="full-width" errors={editor.errors}><textarea name="description" rows="12" required maxLength={30000} placeholder="Include the course overview, learning outline, highlights and eligibility here." defaultValue={editor.editing.description}/></Field>
       <FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data ? <Table columns={['Course','Fee','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.name}</strong><small>{row.duration || 'Duration unannounced'}</small></td><td>{money(row.fee)}<small>{row.billing_basis}</small></td><td>{row.mode}</td><td><span className={'badge '+(row.is_active?'active':'')}>{row.is_active?'Active':'Inactive'}</span></td><td><div className="row-actions">{row.is_active&&<Link className="button primary" to={`/enrollments?course_id=${row.id}`}>Enroll student</Link>}<button onClick={()=>setViewingCourse(row.id)}>View students</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading courses…</p>}
+    {editor.records.data ? <Table columns={['Course','Fee','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.name}</strong><small>{row.duration || 'Duration unannounced'}</small></td><td>{money(row.fee)}<small>{row.billing_basis}</small></td><td>{row.mode}</td><td><span className={'badge '+(row.is_active?'active':'')}>{row.is_active?'Active':'Inactive'}</span></td><td><div className="row-actions">{row.is_active&&<Link className="button primary" to={`/enrollments?course_id=${row.id}`}>Enroll student</Link>}<button onClick={()=>view(row)}>View</button><button onClick={()=>setViewingCourse(row.id)}>View students</button><button onClick={()=>edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading courses…</p>}
     {viewingCourse && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedCourse?.name || 'Course'} · enrolled students</h2><p>Students currently enrolled in or who completed this course.</p></div><button onClick={()=>setViewingCourse(null)}>Close</button></div>
       <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Student','Contact','Enrollment','Status']} rows={courseEnrollments} empty="No enrolled students for this course." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.student.city}</small></td><td>{row.student.phone}<small>{row.student.email}</small></td><td>{row.reference}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
     </section>}

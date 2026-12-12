@@ -14,7 +14,10 @@ try {
     foreach (['students','enrollments','fees','payments','admins','personal_access_tokens'] as $table) {
         if ((int)$pdo->query('SELECT COUNT(*) FROM '.$database.'.'.$table)->fetchColumn() !== 0) throw new RuntimeException('Seed SQL contains personal or authentication records.');
     }
-    if ((int)$pdo->query('SELECT COUNT(*) FROM '.$database.'.migrations')->fetchColumn() !== 1) throw new RuntimeException('Migration record missing.');
+    $migrations = $pdo->query('SELECT migration FROM '.$database.'.migrations ORDER BY migration')->fetchAll(PDO::FETCH_COLUMN);
+    $expected = array_map(fn ($file) => basename($file, '.php'), glob(__DIR__.'/../backend/database/migrations/*.php'));
+    sort($expected);
+    if ($migrations !== $expected) throw new RuntimeException('Migration history does not match the application.');
     echo "PASS: schema.sql imports into MariaDB, with ten courses, matching migration history and no personal records.\n";
 } finally {
     if (!preg_match('/^alnasr_import_check_[a-f0-9]{8}$/D',$database)) throw new RuntimeException('Unexpected test database.');

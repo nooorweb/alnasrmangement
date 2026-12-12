@@ -6,7 +6,7 @@ import { previewUser } from './preview';
 import { Alert, Field, FormActions, useRecords } from './ui';
 import { Courses, Students, Enrollments } from './Records';
 import { Fees, Receipts, Hostel } from './Finance';
-import Certificates from './Certificates';
+import Certificates from './Certificates.jsx';
 
 export default function App() {
   const [user,setUser] = useState(PREVIEW_MODE ? previewUser : null), [loading,setLoading] = useState(!PREVIEW_MODE);

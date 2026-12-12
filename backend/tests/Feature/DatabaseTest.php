@@ -33,4 +33,39 @@ class DatabaseTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         Money::cents('1.001');
     }
+
+    public function test_catalog_migration_fills_an_empty_installation(): void
+    {
+        HostelSetting::query()->delete();
+        Course::query()->delete();
+        $migration = require database_path('migrations/2026_12_12_000001_reconcile_public_courses.php');
+        $migration->up();
+        $migration->up();
+        $this->assertSame(10, Course::count());
+        $this->assertSame(1, HostelSetting::count());
+        $this->assertNull(Course::where('slug', 'content-creation-video-shooting-editing')->firstOrFail()->start_date);
+        $this->assertSame('2027-01-01', Course::where('slug', 'ielts-preparation')->firstOrFail()->start_date->format('Y-m-d'));
+    }
+
+    public function test_catalog_reconciliation_preserves_admin_edits_and_matches_name_or_slug(): void
+    {
+        $creator = Course::where('slug', 'content-creation-video-shooting-editing')->firstOrFail();
+        $creator->update(['slug' => 'admin-created-creator', 'name' => '  '.strtoupper($creator->name).'  ', 'fee' => '12345.67', 'description' => 'Preserved outline']);
+        $ielts = Course::where('slug', 'ielts-preparation')->firstOrFail();
+        $ielts->update(['name' => 'Administrator IELTS title', 'is_active' => false]);
+        Course::where('slug', 'online-english-2-months')->delete();
+        $migration = require database_path('migrations/2026_12_12_000001_reconcile_public_courses.php');
+        $migration->up();
+        $migration->up();
+        $this->seed();
+        $this->assertSame(10, Course::count());
+        $this->assertSame('12345.67', $creator->fresh()->fee);
+        $this->assertSame('Preserved outline', $creator->fresh()->description);
+        $this->assertSame('admin-created-creator', $creator->fresh()->slug);
+        $this->assertSame('Administrator IELTS title', $ielts->fresh()->name);
+        $this->assertFalse($ielts->fresh()->is_active);
+        $this->assertSame(1, Course::where('slug', 'online-english-2-months')->count());
+        $migration->down();
+        $this->assertSame(10, Course::count());
+    }
 }

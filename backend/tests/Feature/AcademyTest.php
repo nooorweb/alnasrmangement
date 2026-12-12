@@ -49,6 +49,31 @@ class AcademyTest extends TestCase
         $this->getJson('/api/courses')->assertOk()->assertJsonCount(9);
         $this->getJson('/api/courses/ielts-preparation')->assertNotFound();
     }
+    public function test_admin_and_public_use_the_same_catalog_and_edits_are_public(): void
+    {
+        $this->getJson('/api/admin/courses')->assertUnauthorized();
+        $public = $this->getJson('/api/courses')->assertOk()->assertJsonCount(10)->json();
+        $this->signIn();
+        $admin = $this->getJson('/api/admin/courses')->assertOk()->json();
+        $this->assertSame(array_column($public, 'id'), array_column($admin, 'id'));
+        foreach (['content-creation-video-shooting-editing', 'ielts-preparation'] as $slug) {
+            $this->assertCount(1, array_filter($public, fn ($course) => $course['slug'] === $slug));
+        }
+        $creator = Course::where('slug', 'content-creation-video-shooting-editing')->firstOrFail();
+        $data = array_replace($creator->toArray(), [
+            'name' => 'Updated practical course', 'fee' => '11500.50', 'duration' => '5 weeks',
+            'description' => "Updated overview\n\nLearning outline\nA practical exercise", 'start_date' => null,
+        ]);
+        $this->putJson('/api/admin/courses/'.$creator->id, $data)->assertOk();
+        $this->getJson('/api/courses/'.$creator->slug)->assertOk()
+            ->assertJsonPath('name', $data['name'])->assertJsonPath('fee', $data['fee'])
+            ->assertJsonPath('description', $data['description'])->assertJsonPath('duration', $data['duration'])
+            ->assertJsonPath('start_date', null);
+        $this->getJson('/api/courses')->assertOk()->assertJsonFragment(['id' => $creator->id, 'name' => $data['name']]);
+        $this->putJson('/api/admin/courses/'.$creator->id, array_replace($data, ['is_active' => false]))->assertOk();
+        $this->getJson('/api/courses')->assertJsonCount(9)->assertJsonMissing(['id' => $creator->id]);
+        $this->getJson('/api/admin/courses')->assertJsonCount(10)->assertJsonFragment(['id' => $creator->id]);
+    }
     public function test_public_application_creates_pending_enrollment_and_never_trusts_prices(): void
     {
         $this->postJson('/api/enrollments',$this->application('content-creation-video-shooting-editing')+['fee'=>'1','discount'=>'9999'])->assertCreated()->assertJsonStructure(['reference'])->assertJsonMissingPath('student');

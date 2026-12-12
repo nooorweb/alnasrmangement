@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const source = await readFile(new URL('../src/api.js', import.meta.url), 'utf8');
-async function client(base = '/api', preview = false) {
-  const code = source.replaceAll('import.meta.env', JSON.stringify({ VITE_API_URL: base, VITE_PREVIEW_MODE: preview ? 'true' : 'false' }))
+async function client(base = '/api', preview) {
+  const code = source.replaceAll('import.meta.env', JSON.stringify({ VITE_API_URL: base, ...(preview === undefined ? {} : { VITE_PREVIEW_MODE: preview ? 'true' : 'false' }) }))
     .replace("'./preview.js'", JSON.stringify(new URL('../src/preview.js', import.meta.url).href));
   return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 }
@@ -14,7 +14,8 @@ test('API requests match Laravel routes and handle authentication and server fai
   globalThis.window = new EventTarget();
   globalThis.sessionStorage = { getItem: () => 'test-token' };
   t.after(() => Object.assign(globalThis, previous));
-  const { api } = await client('https://academy.example/api///');
+  const { api, PREVIEW_MODE } = await client('https://academy.example/api///');
+  assert.equal(PREVIEW_MODE, false, 'Live administration must work without a preview environment override');
   let request;
   globalThis.fetch = async (url, options) => { request = { url, ...options }; return Response.json([]); };
   assert.deepEqual(await api('/courses'), []);

@@ -149,7 +149,7 @@ CREATE TABLE `migrations` (
 
 LOCK TABLES `migrations` WRITE;
 /*!40000 ALTER TABLE `migrations` DISABLE KEYS */;
-INSERT INTO `migrations` VALUES (1,'2026_12_09_000001_create_alnasr_tables',1);
+INSERT INTO `migrations` VALUES (1,'2026_12_09_000001_create_alnasr_tables',1),(2,'2026_12_12_000001_reconcile_public_courses',1);
 /*!40000 ALTER TABLE `migrations` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
