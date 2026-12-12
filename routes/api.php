@@ -31,6 +31,5 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::post('/fees',[FinanceController::class,'store']);
     Route::put('/fees/{fee}',[FinanceController::class,'update']);
     Route::post('/fees/{fee}/payments',[FinanceController::class,'pay']);
-    Route::get('/receipts',[FinanceController::class,'receipts']);
     Route::match(['get','put'],'/hostel',[FinanceController::class,'hostel']);
 });
