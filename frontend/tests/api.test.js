@@ -25,9 +25,16 @@ test('API requests match Laravel routes and handle authentication and server fai
 
   await api('auth/login', { method: 'POST', publicRequest: true, body: { username: 'admin', password: 'admin' } });
   assert.equal(request.url, 'https://academy.example/api/auth/login');
-  assert.deepEqual(JSON.parse(request.body), { username: 'admin', password: 'admin' });
+  assert.deepEqual(JSON.parse(request.body), { username: 'admin', email: 'admin@alnasrenglishacademy.com', password: 'admin' });
   assert.equal(request.headers.Authorization, undefined);
   assert.equal(request.headers['Content-Type'], 'application/json');
+
+  await api('auth/login', { method: 'POST', publicRequest: true, body: { username: ' ADMIN ', password: 'admin' } });
+  assert.equal(JSON.parse(request.body).email, 'admin@alnasrenglishacademy.com');
+  await api('auth/login', { method: 'POST', publicRequest: true, body: { username: 'staff@example.test', password: 'staff-password' } });
+  assert.equal(JSON.parse(request.body).email, 'staff@example.test');
+  await api('auth/login', { method: 'POST', publicRequest: true, body: { email: 'legacy@example.test', password: 'legacy-password' } });
+  assert.deepEqual(JSON.parse(request.body), { email: 'legacy@example.test', password: 'legacy-password' });
 
   const upload = new FormData();
   upload.append('image', new Blob(['fixture']), 'course.png');

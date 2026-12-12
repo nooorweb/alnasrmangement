@@ -7,6 +7,10 @@ const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
 
 export async function api(path, { method = 'GET', body, publicRequest = false } = {}) {
   if (PREVIEW_MODE) return previewRequest(path, method);
+  if (publicRequest && path === 'auth/login' && body?.username) {
+    const username = body.username.trim();
+    body = { ...body, username, email: username.toLowerCase() === 'admin' ? 'admin@alnasrenglishacademy.com' : username };
+  }
   const token = sessionStorage.getItem('alnasr.token');
   const form = body instanceof FormData;
   let response;
