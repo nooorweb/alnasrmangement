@@ -34,10 +34,10 @@ class AcademyTest extends TestCase
         $enrollment->update(['status'=>'enrolled']);
         return $enrollment;
     }
-    public function test_real_login_uses_hashed_password_and_protects_management(): void
+    public function test_legacy_profile_still_requires_login(): void
     {
         $this->assertTrue(password_verify('a-long-test-password',$this->admin->password));
-        $this->getJson('/api/admin/students')->assertUnauthorized();
+        $this->getJson('/api/admin/profile')->assertUnauthorized();
         $this->postJson('/api/auth/login',['email'=>$this->admin->email,'password'=>'wrong'])->assertUnprocessable();
         $login = $this->postJson('/api/auth/login',['email'=>$this->admin->email,'password'=>'a-long-test-password'])->assertOk()->assertJsonStructure(['token','user'=>['name','email']])->json();
         $this->withToken($login['token'])->getJson('/api/admin/profile')->assertOk()->assertJsonMissingPath('password');
@@ -51,9 +51,7 @@ class AcademyTest extends TestCase
     }
     public function test_admin_and_public_use_the_same_catalog_and_edits_are_public(): void
     {
-        $this->getJson('/api/admin/courses')->assertUnauthorized();
         $public = $this->getJson('/api/courses')->assertOk()->assertJsonCount(10)->json();
-        $this->signIn();
         $admin = $this->getJson('/api/admin/courses')->assertOk()->json();
         $this->assertSame(array_column($public, 'id'), array_column($admin, 'id'));
         foreach (['content-creation-video-shooting-editing', 'ielts-preparation'] as $slug) {
@@ -86,7 +84,6 @@ class AcademyTest extends TestCase
     }
     public function test_course_and_student_crud_and_image_upload(): void
     {
-        $this->signIn();
         \Illuminate\Support\Facades\Storage::fake('public');
         $data=['name'=>'Practice course','description'=>'A real description','fee'=>'999.50','admission_fee'=>'0','billing_basis'=>'package','mode'=>'both','seats'=>5,'is_active'=>true];
         $course=$this->postJson('/api/admin/courses',$data)->assertOk()->json();
@@ -97,6 +94,26 @@ class AcademyTest extends TestCase
         $this->putJson('/api/admin/students/'.$student['id'],['full_name'=>'Updated Student','phone'=>'03001234567','status'=>'inactive'])->assertOk();
         $this->deleteJson('/api/admin/students/'.$student['id'])->assertOk();
         $this->deleteJson('/api/admin/courses/'.$course['id'])->assertOk();
+    }
+    public function test_management_and_payments_work_without_login_or_an_existing_admin(): void
+    {
+        Admin::query()->delete();
+        foreach (['courses', 'students', 'enrollments', 'fees', 'receipts', 'hostel'] as $resource) {
+            $this->getJson('/api/admin/'.$resource)->assertOk();
+        }
+        $enrollment = $this->approved('content-creation-video-shooting-editing');
+        $fee = $this->postJson('/api/admin/fees', [
+            'enrollment_id' => $enrollment->id, 'billing_period' => 'package', 'discount' => '0',
+        ])->assertCreated()->json();
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson('/api/admin/fees/'.$fee['id'].'/payments', [
+                'amount' => '100', 'payment_date' => '2027-01-01', 'method' => 'cash',
+                'request_key' => (string) Str::uuid(),
+            ])->assertCreated()->assertJsonPath('receipt_snapshot.received_by', 'Academy administration');
+        }
+        $this->assertSame(1, Admin::count());
+        $this->assertSame(1, Payment::distinct()->count('admin_id'));
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('personal_access_tokens')->count());
     }
     public function test_capacity_is_enforced_on_confirmation_without_reserving_pending_seats(): void
     {

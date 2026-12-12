@@ -4,7 +4,6 @@ use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\FinanceController;
-use App\Models\Admin;
 use Illuminate\Support\Facades\Route;
 Route::get('/health', fn () => ['status' => 'ok', 'academy' => 'Al-Nasr']);
 Route::get('/courses',[CourseController::class,'index']);
@@ -14,6 +13,8 @@ Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle
 Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveAdmin::class])->group(function () {
     Route::post('/logout',[AuthController::class,'logout']);
     Route::match(['get','put'],'/profile',[AuthController::class,'profile']);
+});
+Route::prefix('admin')->middleware(\App\Http\Middleware\SharedAdministration::class)->group(function () {
     Route::get('/courses',[CourseController::class,'adminIndex']);
     Route::post('/courses',[CourseController::class,'save']);
     Route::put('/courses/{course}',[CourseController::class,'save']);
