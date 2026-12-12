@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
-import { api, PREVIEW_MODE } from './api';
+import { api, clearApiCache, PREVIEW_MODE } from './api';
 import { previewUser } from './preview';
 import { Alert, Field, FormActions, useRecords } from './ui';
 import { Courses, Students, Enrollments } from './Records';
@@ -11,7 +11,7 @@ import Certificates from './Certificates.jsx';
 export default function App() {
   const [user,setUser] = useState(PREVIEW_MODE ? previewUser : null), [loading,setLoading] = useState(!PREVIEW_MODE);
   const [sessionError,setSessionError] = useState(''), [attempt,setAttempt] = useState(0);
-  const clear = () => { sessionStorage.removeItem('alnasr.token'); setUser(null); setSessionError(''); };
+  const clear = () => { sessionStorage.removeItem('alnasr.token'); clearApiCache(); setUser(null); setSessionError(''); };
   useEffect(() => {
     if (PREVIEW_MODE) return;
     let active = true;

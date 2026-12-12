@@ -86,3 +86,69 @@ test('public preview uses sample records, isolates reads, and blocks all writes 
   assert.equal((await api('courses'))[0].name, 'Sample English course');
   for (const method of ['POST','PUT','DELETE','PATCH']) await assert.rejects(api('courses', { method, body: {} }), /changes are not saved/);
 });
+
+test('record cache reuses reads, expires, invalidates related data and isolates sessions', async t => {
+  const previous = { fetch: globalThis.fetch, window: globalThis.window, sessionStorage: globalThis.sessionStorage };
+  const originalNow = Date.now;
+  let now = originalNow(), token = 'first-admin', calls = 0;
+  Date.now = () => now;
+  globalThis.window = new EventTarget();
+  globalThis.sessionStorage = { getItem: () => token };
+  t.after(() => { Object.assign(globalThis, previous); Date.now = originalNow; });
+  const { api, getCachedRecords, clearApiCache } = await client('/cache-test');
+  globalThis.fetch = async () => { calls++; return Response.json([{ id: calls }]); };
+
+  for (const path of ['courses', 'students', 'enrollments', 'fees', 'hostel']) {
+    const before = calls;
+    assert.equal(getCachedRecords(path), null);
+    const [first, concurrent] = await Promise.all([api(path), api('/' + path)]);
+    assert.deepEqual(first, concurrent);
+    assert.deepEqual(getCachedRecords(path), first, 'Remounts can render cached records immediately');
+    assert.deepEqual(await api(path), first);
+    assert.equal(calls, before + 1, 'Concurrent and repeated reads share one request');
+  }
+
+  now += 5 * 60 * 1000;
+  assert.equal(getCachedRecords('courses'), null);
+  const refreshed = await api('courses');
+  assert.equal(calls, 6, 'Expired records are fetched again');
+
+  globalThis.fetch = async () => Response.json({ message: 'Invalid course' }, { status: 422 });
+  await assert.rejects(api('courses/1', { method: 'PUT', body: {} }));
+  assert.deepEqual(getCachedRecords('courses'), refreshed, 'Failed writes preserve cached records');
+
+  globalThis.fetch = async () => { calls++; return Response.json([{ id: calls }]); };
+  await api('enrollments');
+  await api('fees');
+  await api('courses', { publicRequest: true });
+  assert.deepEqual(getCachedRecords('courses'), refreshed, 'Public reads do not replace admin records');
+  const beforePublicRead = calls;
+  await api('courses', { publicRequest: true });
+  assert.equal(calls, beforePublicRead + 1, 'Public reads bypass the private cache');
+
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  await api('students/1', { method: 'DELETE' });
+  for (const path of ['courses', 'enrollments', 'fees']) {
+    assert.equal(getCachedRecords(path), null, 'Successful writes invalidate embedded related records');
+  }
+
+  globalThis.fetch = async () => { throw new TypeError('offline'); };
+  await assert.rejects(api('courses'), /Cannot reach/);
+  globalThis.fetch = async () => Response.json([{ id: 42 }]);
+  assert.deepEqual(await api('courses'), [{ id: 42 }], 'Failed reads can be retried');
+  token = 'second-admin';
+  assert.equal(getCachedRecords('courses'), null, 'Changing accounts discards the previous cache');
+  await api('courses');
+  clearApiCache();
+  assert.equal(getCachedRecords('courses'), null, 'Local sign-out can clear data even while offline');
+
+  let finishOldRead;
+  globalThis.fetch = () => new Promise(resolve => { finishOldRead = resolve; });
+  const oldRead = api('courses');
+  clearApiCache();
+  globalThis.fetch = async () => Response.json([{ id: 'new' }]);
+  await api('courses');
+  finishOldRead(Response.json([{ id: 'old' }]));
+  await oldRead;
+  assert.deepEqual(getCachedRecords('courses'), [{ id: 'new' }], 'An invalidated in-flight read cannot restore stale data');
+});

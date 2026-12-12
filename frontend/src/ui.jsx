@@ -1,9 +1,18 @@
 import { cloneElement, useEffect, useState } from 'react';
-import { api } from './api';
+import { api, getCachedRecords } from './api';
 export function useRecords(path, version = 0, enabled = true) {
-  const [data,setData] = useState(null), [error,setError] = useState('');
-  useEffect(() => { let alive = true; setError(''); setData(null); if (!enabled) return () => { alive = false; }; api(path).then(result => { if (alive) setData(result); }).catch(cause => { if (alive) setError(cause.message); }); return () => { alive = false; }; },[path,version,enabled]);
-  return { data,error };
+  const [state,setState] = useState(() => ({ path, data: enabled ? getCachedRecords(path) : null, error: '' }));
+  useEffect(() => {
+    let alive = true;
+    setState({ path, data: enabled ? getCachedRecords(path) : null, error: '' });
+    if (enabled) api(path).then(data => {
+      if (alive) setState({ path, data, error: '' });
+    }).catch(cause => {
+      if (alive) setState({ path, data: null, error: cause.message });
+    });
+    return () => { alive = false; };
+  },[path,version,enabled]);
+  return enabled && state.path === path ? state : { data: null, error: '' };
 }
 export function Field({ label, name, errors = {}, children, ...props }) {
   const accessibility = { id: name, 'aria-labelledby': name+'-label', 'aria-invalid': !!errors[name], 'aria-describedby': errors[name] ? name+'-error' : undefined };
