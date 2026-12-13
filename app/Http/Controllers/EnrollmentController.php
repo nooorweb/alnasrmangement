@@ -33,6 +33,7 @@ class EnrollmentController
     public function destroy(Enrollment $enrollment)
     {
         abort_if($enrollment->fees()->exists(),409,'This enrollment has bills. Change its status instead.');
+        abort_if($enrollment->certificates()->exists(),409,'This enrollment has an issued certificate and cannot be deleted.');
         $enrollment->delete();
         return ['message' => 'Enrollment deleted.'];
     }
