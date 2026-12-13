@@ -59,13 +59,16 @@ class CertificateTest extends TestCase
             rtrim(config('app.website_url'), '/').'/verify/'.$response->json('certificate_number'),
             $response->json('verification_url')
         );
+        $qr = $response->json('qr_image');
+        $this->assertStringStartsWith('data:image/svg+xml;base64,', $qr);
+        $this->assertStringContainsString('<svg', base64_decode(explode(',', $qr, 2)[1], true));
         $this->assertMatchesRegularExpression('/^AN-CERT-\d{8}-[A-Z0-9]{8}$/', $response->json('certificate_number'));
         $this->assertSame(1, Certificate::count());
 
         $this->postJson('/api/admin/certificates', ['enrollment_id' => $enrollment->id])->assertOk()
             ->assertJsonPath('certificate_number', $response->json('certificate_number'));
         $this->getJson('/api/admin/certificates?search='.$enrollment->reference)->assertOk()
-            ->assertJsonPath('total', 1)->assertJsonPath('data.0.course_title', 'English Course');
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.course_title', 'English Course')->assertJsonPath('data.0.qr_image', $qr);
         $this->assertSame(1, Certificate::count());
     }
 

@@ -72,6 +72,11 @@ export function Students() {
   const editor=useEditor('students');
   const enrollments=useRecords('enrollments',editor.version);
   const [viewingStudent,setViewingStudent]=useState(null);
+  const [unenrolledOnly,setUnenrolledOnly]=useState(false);
+  const enrolledIds = new Set(enrollments.data?.filter(row => row.status === 'enrolled').map(row => String(row.student_id)));
+  const visibleStudents = unenrolledOnly
+    ? editor.records.data?.filter(student => !enrolledIds.has(String(student.id)))
+    : editor.records.data;
   const selectedStudent=editor.records.data?.find(student=>String(student.id)===String(viewingStudent));
   const studentEnrollments=enrollments.data?.filter(row=>String(row.student_id)===String(viewingStudent)) || [];
   async function submit(event){
@@ -84,7 +89,8 @@ export function Students() {
       {[['Full name','full_name',true],["Father / guardian name",'father_name'],['Phone','phone',true],['Email','email'],['City / country','city'],['Address','address']].map(([label,key,required])=><Field key={key} label={label} name={key} type={key==='email'?'email':'text'} required={required} defaultValue={editor.editing[key] || ''} errors={editor.errors}/>)}
       <Field label="Status" name="status" errors={editor.errors}><select name="status" defaultValue={editor.editing.status}><option>active</option><option>inactive</option></select></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data ? <Table columns={['Student','Contact','Enrollments','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row.enrollments_count}</td><td>{row.status}</td><td><div className="row-actions">{row.status==='active'&&<Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>View courses</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading students…</p>}
+    <label className="student-list-filter"><input type="checkbox" checked={unenrolledOnly} disabled={!enrollments.data} onChange={event=>setUnenrolledOnly(event.target.checked)}/> Show only students without an active enrollment</label>
+    {visibleStudents ? <Table columns={['Student','Contact','Enrollments','Status','Actions']} rows={visibleStudents} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row.enrollments_count}</td><td>{row.status}</td><td><div className="row-actions">{row.status==='active'&&<Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>View courses</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading students…</p>}
     {viewingStudent && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedStudent?.full_name || 'Student'} · courses</h2><p>Current and past course enrollments.</p></div><button onClick={()=>setViewingStudent(null)}>Close</button></div>
       <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Course','Reference','Mode','Start date','Status']} rows={studentEnrollments} empty="This student has no course enrollments." render={row=><tr key={row.id}><td><strong>{row.course.name}</strong></td><td>{row.reference}</td><td>{row.mode}</td><td>{row.start_date || '—'}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
     </section>}
@@ -97,19 +103,29 @@ export function Enrollments(){
   const [selectedCourse,setSelectedCourse]=useState('');
   const [selectedStudent,setSelectedStudent]=useState('');
   const course=courses.data?.find(c=>String(c.id)===String(selectedCourse));
-  function edit(row){setSelectedCourse(row.course_id || '');setSelectedStudent(row.student_id ? String(row.student_id) : '');editor.edit(row);}
+  const [status,setStatus]=useState('pending');
+  const [billKey,setBillKey]=useState('');
+  const [collect,setCollect]=useState(true);
+  const canBill = course && course.fee != null && course.billing_basis !== 'unannounced' && status === 'enrolled' && (!editor.editing?.id || editor.editing.status === 'pending');
+  function edit(row){setStatus(row.status);setBillKey(crypto.randomUUID());setCollect(true);setSelectedCourse(row.course_id || '');setSelectedStudent(row.student_id ? String(row.student_id) : '');editor.edit(row);}
   useEffect(()=>{
     if((!studentPrefill&&!coursePrefill)||!students.data||!courses.data)return;
     const student=students.data.find(row=>String(row.id)===String(studentPrefill));
     const selectedCourse=courses.data.find(row=>String(row.id)===String(coursePrefill));
     if((studentPrefill&&!student)||(coursePrefill&&!selectedCourse)){setSearchParams({}, {replace:true});return;}
-    edit({student_id:student?.id || '',course_id:selectedCourse?.id || '',status:'pending',mode:selectedCourse?.mode==='online'?'online':'physical'});
+    edit({student_id:student?.id || '',course_id:selectedCourse?.id || '',status:studentPrefill?'enrolled':'pending',mode:selectedCourse?.mode==='online'?'online':'physical'});
     setSearchParams({}, {replace:true});
   },[studentPrefill,coursePrefill,students.data,courses.data]);
   async function submit(event){
     event.preventDefault();editor.setBusy(true);editor.setError('');editor.setErrors({});
     const values=Object.fromEntries(new FormData(event.currentTarget));if(!values.start_date)values.start_date=null;
-    try{await api('enrollments'+(editor.editing.id?'/'+editor.editing.id:''),{method:editor.editing.id?'PUT':'POST',body:values});editor.done('Enrollment saved.');}
+    if (canBill && collect) {
+      values.initial_bill = {amount:values.amount || '0', discount:values.discount || '0', method:values.method, request_key:billKey};
+      delete values.amount;
+      delete values.discount;
+      delete values.method;
+    }
+    try{await api('enrollments'+(editor.editing.id?'/'+editor.editing.id:''),{method:editor.editing.id?'PUT':'POST',body:values});editor.done(values.initial_bill ? 'Enrollment saved. The bill and balance are available in Fees.' : 'Enrollment saved.');}
     catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
   return <><div className="page-heading"><div><h1>Enrollments</h1><p>Review applications and confirm the student’s course.</p></div><button className="primary" onClick={()=>edit({status:'pending',mode:'physical'})}>Add enrollment</button></div><Alert error={editor.error || editor.records.error || students.error || courses.error} message={editor.message}/>
@@ -117,10 +133,16 @@ export function Enrollments(){
       <Field label="Student" name="student_id" errors={editor.errors}><select name="student_id" required value={selectedStudent} onChange={event=>setSelectedStudent(event.target.value)}><option value="">Choose a student</option>{students.data?.map(s=><option value={s.id} key={s.id}>{s.full_name} · {s.phone}</option>)}</select></Field>
       <Field label="Course" name="course_id" errors={editor.errors}><select name="course_id" required value={selectedCourse} onChange={e=>setSelectedCourse(e.target.value)}><option value="">Choose a course</option>{courses.data?.filter(c=>c.is_active || c.id===editor.editing.course_id).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
       <Field label="Delivery mode" name="mode" errors={editor.errors}><select name="mode" key={selectedCourse} defaultValue={course?.mode==='online'?'online':editor.editing.mode || 'physical'}>{(!course || course.mode!=='online')&&<option value="physical">Physical</option>}{(!course || course.mode!=='physical')&&<option value="online">Online</option>}</select></Field>
-      <Field label="Status" name="status" errors={editor.errors}><select name="status" defaultValue={editor.editing.status}>{['pending','enrolled','completed','cancelled'].map(s=><option key={s}>{s}</option>)}</select></Field>
+      <Field label="Status" name="status" errors={editor.errors}><select name="status" value={status} onChange={event=>setStatus(event.target.value)}>{['pending','enrolled','completed','cancelled'].map(s=><option key={s}>{s}</option>)}</select></Field>
       <Field label="Preferred schedule" name="preferred_schedule" defaultValue={editor.editing.preferred_schedule || ''} errors={editor.errors}/>
       <Field label="Start date" name="start_date" type="date" defaultValue={editor.editing.start_date || course?.start_date || ''} errors={editor.errors}/>
-      {course&&<div className="fee-preview full-width"><strong>{money(course.fee)} {course.billing_basis!=='unannounced'&&' / '+course.billing_basis}</strong><span>Admission: {money(course.admission_fee)}{course.is_hostel&&' · Food: '+money(course.food_fee)+' · Rent: '+money(course.rent_fee)}</span>{course.fee_note&&<span>{course.fee_note}</span>}<span>A bill is created separately after approval.</span></div>}
+      {course&&<div className="fee-preview full-width"><strong>{money(course.fee)} {course.billing_basis!=='unannounced'&&' / '+course.billing_basis}</strong><span>Admission: {money(course.admission_fee)}{course.is_hostel&&' · Food: '+money(course.food_fee)+' · Rent: '+money(course.rent_fee)}</span>{course.fee_note&&<span>{course.fee_note}</span>}</div>}
+      {canBill && <label className="full-width enrollment-billing-toggle"><input type="checkbox" checked={collect} onChange={event=>setCollect(event.target.checked)}/> Create the first bill at enrollment</label>}
+      {canBill && collect && <>
+        <Field label="Discount (Rs)" name="discount" type="number" min="0" step="0.01" defaultValue="0" errors={editor.errors}/>
+        <Field label="Amount paid now (Rs)" name="amount" type="number" min="0" step="0.01" defaultValue="0" errors={editor.errors}/>
+        <Field label="Payment method" name="method" errors={editor.errors}><select name="method"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></Field>
+      </>}
       <Field label="Notes (optional)" name="notes" className="full-width" errors={editor.errors}><textarea name="notes" rows="3" defaultValue={editor.editing.notes || ''}/></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
     {editor.records.data?<Table columns={['Student / reference','Course','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td>{row.mode}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<p role="status">Loading enrollments…</p>}

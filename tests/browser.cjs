@@ -54,6 +54,7 @@ const marker = 'QA Integration ' + Date.now();
     const enrollmentRow=admin.getByRole('row').filter({hasText:marker});
     await enrollmentRow.getByRole('button',{name:'Edit',exact:true}).click();
     await admin.getByLabel('Status',{exact:true}).selectOption('enrolled');
+    await admin.getByLabel('Create the first bill at enrollment').uncheck();
     await admin.getByRole('button',{name:'Save changes',exact:true}).click();
     await admin.getByRole('status').filter({hasText:'Enrollment saved'}).waitFor();
     await admin.getByRole('link',{name:'Fees',exact:true}).click();

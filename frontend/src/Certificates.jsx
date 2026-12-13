@@ -91,8 +91,16 @@ export default function Certificates() {
     }
   }
 
-  function printCertificate() {
-    window.print();
+  async function printCertificate() {
+    try {
+      const images = document.querySelectorAll('.certificate-template-document img');
+      if (!preview.qr_image) throw new Error('Missing verification code');
+      await Promise.all(Array.from(images, image => image.decode()));
+      window.print();
+    } catch {
+      setPageError('The certificate image or verification code could not load. Reopen the certificate before printing.');
+      setPreview(null);
+    }
   }
 
   function handleTabKeyDown(event) {

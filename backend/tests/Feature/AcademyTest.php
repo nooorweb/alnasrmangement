@@ -34,6 +34,27 @@ class AcademyTest extends TestCase
         $enrollment->update(['status'=>'enrolled']);
         return $enrollment;
     }
+    public function test_collecting_a_discounted_first_payment_at_enrollment_is_atomic(): void
+    {
+        $this->signIn();
+        $course = Course::where('slug', 'ielts-preparation')->firstOrFail();
+        $course->update(['fee' => '15000', 'billing_basis' => 'package']);
+        $student = Student::create(['full_name' => 'Demo Learner', 'phone' => '03000000001']);
+        $data = ['student_id' => $student->id, 'course_id' => $course->id, 'mode' => 'physical', 'status' => 'enrolled',
+            'initial_bill' => ['discount' => '1000', 'amount' => '15000', 'method' => 'cash', 'request_key' => (string) Str::uuid()]];
+        $this->postJson('/api/admin/enrollments', $data)->assertUnprocessable();
+        $this->assertDatabaseCount('enrollments', 0);
+        $this->assertDatabaseCount('fees', 0);
+        $data['initial_bill']['amount'] = '4000';
+        $id = $this->postJson('/api/admin/enrollments', $data)->assertCreated()->json('id');
+        $this->postJson('/api/admin/enrollments', $data)->assertUnprocessable();
+        $this->putJson('/api/admin/enrollments/'.$id, $data)->assertUnprocessable();
+        $this->assertDatabaseCount('enrollments', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->getJson('/api/admin/fees')->assertOk()->assertJsonPath('0.enrollment.student.id', $student->id)
+            ->assertJsonPath('0.total_amount', '14000.00')->assertJsonPath('0.paid', '4000.00')->assertJsonPath('0.remaining', '10000.00');
+    }
+
     public function test_real_login_uses_hashed_password_and_protects_management(): void
     {
         $this->assertTrue(password_verify('a-long-test-password',$this->admin->password));
