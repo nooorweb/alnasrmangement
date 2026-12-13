@@ -8,4 +8,6 @@ class Enrollment extends Model
     public function student() { return $this->belongsTo(Student::class); }
     public function course() { return $this->belongsTo(Course::class); }
     public function fees() { return $this->hasMany(Fee::class); }
+    public function certificate() { return $this->hasOne(Certificate::class); }
+    public function certificates() { return $this->hasMany(Certificate::class); }
 }
