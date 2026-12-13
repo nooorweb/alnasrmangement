@@ -10,6 +10,11 @@ class EnrollmentController
     private function validated(Request $request, bool $admin, bool $editing = false): array
     {
         return $request->validate([
+            'initial_bill' => $admin ? 'sometimes|required|array:amount,discount,method,request_key' : 'prohibited',
+            'initial_bill.amount' => 'required_with:initial_bill|numeric|min:0|max:9999999999.99|decimal:0,2',
+            'initial_bill.discount' => 'required_with:initial_bill|numeric|min:0|max:9999999999.99|decimal:0,2',
+            'initial_bill.method' => 'required_with:initial_bill|in:cash,bank_transfer,easypaisa,jazzcash',
+            'initial_bill.request_key' => 'required_with:initial_bill|uuid',
             'course_id' => 'required|integer|exists:courses,id',
             'student_id' => $admin ? 'nullable|integer|exists:students,id' : 'prohibited',
             'full_name' => ($admin ? 'required_without:student_id' : 'required').'|string|min:2|max:255',
@@ -28,8 +33,8 @@ class EnrollmentController
         return response()->json(['reference' => $enrollment->reference, 'message' => 'Application received. The academy will review it before confirming admission.'],201);
     }
     public function index() { return Enrollment::with(['student','course'])->latest()->get(); }
-    public function store(Request $request, EnrollmentService $service) { return response()->json($service->save($this->validated($request,true),true),201); }
-    public function update(Request $request, Enrollment $enrollment, EnrollmentService $service) { return $service->save($this->validated($request,true,true),true,$enrollment); }
+    public function store(Request $request, EnrollmentService $service) { return response()->json($service->save($this->validated($request,true),true,null,$request->user()),201); }
+    public function update(Request $request, Enrollment $enrollment, EnrollmentService $service) { return $service->save($this->validated($request,true,true),true,$enrollment,$request->user()); }
     public function destroy(Enrollment $enrollment)
     {
         abort_if($enrollment->fees()->exists(),409,'This enrollment has bills. Change its status instead.');

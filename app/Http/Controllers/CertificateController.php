@@ -3,6 +3,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Certificate;
 use App\Models\Enrollment;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -127,11 +131,14 @@ class CertificateController
 
     private function present(Certificate $certificate): array
     {
+        $url = rtrim(config('app.website_url'), '/').'/verify/'.rawurlencode($certificate->certificate_number);
+        $writer = new Writer(new ImageRenderer(new RendererStyle(320), new SvgImageBackEnd()));
         return array_merge($certificate->snapshot ?? [], [
             'id' => $certificate->id,
             'certificate_number' => $certificate->certificate_number,
             'issued_date' => $certificate->issued_at->format('Y-m-d'),
-            'verification_url' => rtrim(config('app.website_url'), '/').'/verify/'.rawurlencode($certificate->certificate_number),
+            'verification_url' => $url,
+            'qr_image' => 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($url)),
             'status' => 'generated',
         ]);
     }

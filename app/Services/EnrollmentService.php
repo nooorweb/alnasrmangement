@@ -1,5 +1,6 @@
 <?php
 namespace App\Services;
+use App\Models\Admin;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Student;
@@ -9,10 +10,20 @@ use Illuminate\Validation\ValidationException;
 
 class EnrollmentService
 {
-    public function save(array $data, bool $admin = false, ?Enrollment $enrollment = null): Enrollment
+    public function save(array $data, bool $admin = false, ?Enrollment $enrollment = null, ?Admin $receivedBy = null): Enrollment
     {
-        return DB::transaction(function () use ($data,$admin,$enrollment) {
+        return DB::transaction(function () use ($data,$admin,$enrollment,$receivedBy) {
             $course = Course::lockForUpdate()->findOrFail($data['course_id']);
+            if ($enrollment) $enrollment = Enrollment::lockForUpdate()->findOrFail($enrollment->id);
+            $bill = $data['initial_bill'] ?? null;
+            $reference = null;
+            if ($bill !== null) {
+                if (!$receivedBy || $data['status'] !== 'enrolled') throw ValidationException::withMessages(['status' => 'Confirm enrollment before collecting fees.']);
+                if ($enrollment && $enrollment->fees()->exists()) throw ValidationException::withMessages(['initial_bill' => 'This enrollment already has a bill. Record further payments in Fees.']);
+                // Reuse the same enrollment reference on a retried first-bill submission.
+                $reference = 'AN-'.strtoupper(substr(hash('sha256', $bill['request_key']), 0, 20));
+                if (!$enrollment && Enrollment::where('reference', $reference)->exists()) throw ValidationException::withMessages(['initial_bill' => 'This enrollment was already saved. Check Fees for its bill.']);
+            }
             $status = $admin ? ($data['status'] ?? 'pending') : 'pending';
             $existingCourse = $enrollment && $enrollment->course_id === $course->id;
             if (!$course->is_active && (!$admin || !$existingCourse || ($status === 'enrolled' && $enrollment->status !== 'enrolled'))) throw ValidationException::withMessages(['course_id' => 'This course is not accepting applications.']);
@@ -37,7 +48,22 @@ class EnrollmentService
                 'notes' => $data['notes'] ?? null, 'status' => $status,
             ];
             if ($enrollment) $enrollment->update($values);
-            else $enrollment = Enrollment::create($values + ['reference' => 'AN-'.strtoupper(Str::random(12)), 'source' => $admin ? 'admin' : 'web']);
+            else $enrollment = Enrollment::create($values + ['reference' => $reference ?? 'AN-'.strtoupper(Str::random(12)), 'source' => $admin ? 'admin' : 'web']);
+            if ($bill !== null) {
+                $period = match ($course->billing_basis) {
+                    'monthly' => now('Asia/Karachi')->format('Y-m'),
+                    'phase' => 'phase-1',
+                    default => 'package',
+                };
+                $billing = app(BillingService::class);
+                $fee = $billing->create(['enrollment_id' => $enrollment->id, 'billing_period' => $period, 'discount' => $bill['discount']]);
+                if (Money::cents($bill['amount']) > 0) {
+                    $billing->pay($fee, [
+                        'amount' => $bill['amount'], 'method' => $bill['method'],
+                        'payment_date' => now('Asia/Karachi')->toDateString(), 'request_key' => $bill['request_key'],
+                    ], $receivedBy);
+                }
+            }
             return $enrollment->fresh(['student','course']);
         });
     }
