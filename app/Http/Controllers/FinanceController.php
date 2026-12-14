@@ -16,13 +16,14 @@ class FinanceController
             'enrollment_id' => 'required|integer|exists:enrollments,id', 'billing_period' => 'required|string|max:40',
             'tuition_amount' => 'nullable|numeric|min:0|max:9999999999.99|decimal:0,2',
             'discount' => 'required|numeric|min:0|max:9999999999.99|decimal:0,2',
+            'discount_note' => 'nullable|string|max:255',
         ]);
         return response()->json($billing->create($data),201);
     }
     public function update(Request $request, Fee $fee, BillingService $billing)
     {
         $rules = array_fill_keys(['tuition_amount','admission_amount','food_amount','rent_amount','discount'], 'required|numeric|min:0|max:9999999999.99|decimal:0,2');
-        $rules += array_fill_keys(['course_discount','hostel_discount'], 'sometimes|required|numeric|min:0|max:9999999999.99|decimal:0,2');
+        $rules['discount_note'] = 'nullable|string|max:255';
         return $billing->update($fee,$request->validate($rules));
     }
     public function pay(Request $request, Fee $fee, BillingService $billing)

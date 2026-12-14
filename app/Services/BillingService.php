@@ -14,9 +14,7 @@ class BillingService
     private function checkTotal(Fee $fee): void
     {
         $gross = array_sum(array_map(fn ($key) => Money::cents($fee->$key), ['tuition_amount','admission_amount','food_amount','rent_amount']));
-        if (Money::cents($fee->course_discount) > Money::cents($fee->tuition_amount)) throw ValidationException::withMessages(['course_discount' => 'Course discount cannot exceed tuition.']);
-        if (Money::cents($fee->hostel_discount) > Money::cents($fee->food_amount) + Money::cents($fee->rent_amount)) throw ValidationException::withMessages(['hostel_discount' => 'Hostel discount cannot exceed food and rent.']);
-        if (Money::cents($fee->discount) + Money::cents($fee->course_discount) + Money::cents($fee->hostel_discount) > $gross) throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the charges.']);
+        if (Money::cents($fee->discount) > $gross) throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the charges.']);
         if (Money::cents($fee->total_amount) < Money::cents($fee->paid)) throw ValidationException::withMessages(['discount' => 'The revised bill cannot be less than payments already received.']);
     }
     private function checkAdmissionLimit(Enrollment $enrollment, Fee $fee): void
@@ -52,7 +50,7 @@ class BillingService
                 'food_amount' => $enrollment->food_rate ?? $hostel?->food_fee ?? '0',
                 'rent_amount' => $enrollment->rent_rate ?? $hostel?->rent_fee ?? '0',
                 'discount' => $data['discount'] ?? '0',
-                'course_discount' => $enrollment->course_discount, 'hostel_discount' => $enrollment->hostel_discount,
+                'discount_note' => $data['discount_note'] ?? null,
             ]);
             $fee->setRelation('payments',collect());
             $this->checkTotal($fee);
@@ -106,8 +104,7 @@ class BillingService
                 'course_name' => $locked->course_name, 'billing_period' => $locked->billing_period,
                 'tuition_amount' => $locked->tuition_amount, 'admission_amount' => $locked->admission_amount,
                 'food_amount' => $locked->food_amount, 'rent_amount' => $locked->rent_amount,
-                'course_discount' => $locked->course_discount, 'hostel_discount' => $locked->hostel_discount,
-                'discount' => $locked->discount, 'total_amount' => $locked->total_amount,
+                'discount' => $locked->discount, 'discount_note' => $locked->discount_note, 'total_amount' => $locked->total_amount,
                 'paid_to_date' => Money::decimal($paid), 'remaining' => Money::decimal(Money::cents($locked->total_amount) - $paid),
                 'received_by' => $admin->name,
             ];
