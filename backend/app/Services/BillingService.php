@@ -14,16 +14,18 @@ class BillingService
     private function checkTotal(Fee $fee): void
     {
         $gross = array_sum(array_map(fn ($key) => Money::cents($fee->$key), ['tuition_amount','admission_amount','food_amount','rent_amount']));
-        if (Money::cents($fee->discount) > $gross) throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the charges.']);
+        if (Money::cents($fee->course_discount) > Money::cents($fee->tuition_amount)) throw ValidationException::withMessages(['course_discount' => 'Course discount cannot exceed tuition.']);
+        if (Money::cents($fee->hostel_discount) > Money::cents($fee->food_amount) + Money::cents($fee->rent_amount)) throw ValidationException::withMessages(['hostel_discount' => 'Hostel discount cannot exceed food and rent.']);
+        if (Money::cents($fee->discount) + Money::cents($fee->course_discount) + Money::cents($fee->hostel_discount) > $gross) throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the charges.']);
         if (Money::cents($fee->total_amount) < Money::cents($fee->paid)) throw ValidationException::withMessages(['discount' => 'The revised bill cannot be less than payments already received.']);
     }
     private function checkAdmissionLimit(Enrollment $enrollment, Fee $fee): void
     {
         $admissionTotal = Money::cents($fee->admission_amount)
             + $enrollment->fees()->where('id', '!=', $fee->id)->pluck('admission_amount')->sum(fn ($amount) => Money::cents($amount));
-        $limit = Money::cents($enrollment->agreed_admission ?? $enrollment->course->admission_fee);
+        $limit = Money::cents($enrollment->admission_rate ?? $enrollment->course->admission_fee);
         if ($admissionTotal > $limit) {
-            throw ValidationException::withMessages(['admission_amount' => 'Total admission charges cannot exceed the agreed admission fee.']);
+            throw ValidationException::withMessages(['admission_amount' => 'Total admission charges cannot exceed the admission fee.']);
         }
     }
     public function create(array $data): Fee
@@ -41,15 +43,16 @@ class BillingService
             };
             if (!$valid) throw ValidationException::withMessages(['billing_period' => 'Use YYYY-MM for monthly fees, package for a package, or phase-1 through phase-4 for kids. Confirm unannounced course pricing first.']);
             if ($enrollment->fees()->where('billing_period',$period)->exists()) throw ValidationException::withMessages(['billing_period' => 'A bill already exists for this period.']);
-            $tuition = $data['tuition_amount'] ?? $enrollment->agreed_tuition ?? $course->fee;
+            $tuition = $data['tuition_amount'] ?? $enrollment->tuition_rate ?? $course->fee;
             if ($tuition === null || ($course->billing_basis === 'phase' && $period !== 'phase-1' && !isset($data['tuition_amount']))) throw ValidationException::withMessages(['tuition_amount' => 'Enter the confirmed fee for this phase; later-phase fees are not published.']);
             $hostel = $course->is_hostel ? HostelSetting::where('course_id',$course->id)->firstOrFail() : null;
             $fee = new Fee([
                 'enrollment_id' => $enrollment->id, 'billing_period' => $period, 'course_name' => $course->name,
-                'tuition_amount' => $tuition, 'admission_amount' => $enrollment->fees()->exists() ? '0' : ($enrollment->agreed_admission ?? $course->admission_fee),
-                'food_amount' => $enrollment->agreed_food ?? $hostel?->food_fee ?? '0',
-                'rent_amount' => $enrollment->agreed_rent ?? $hostel?->rent_fee ?? '0',
+                'tuition_amount' => $tuition, 'admission_amount' => $enrollment->fees()->exists() ? '0' : ($enrollment->admission_rate ?? $course->admission_fee),
+                'food_amount' => $enrollment->food_rate ?? $hostel?->food_fee ?? '0',
+                'rent_amount' => $enrollment->rent_rate ?? $hostel?->rent_fee ?? '0',
                 'discount' => $data['discount'] ?? '0',
+                'course_discount' => $enrollment->course_discount, 'hostel_discount' => $enrollment->hostel_discount,
             ]);
             $fee->setRelation('payments',collect());
             $this->checkTotal($fee);
@@ -103,6 +106,7 @@ class BillingService
                 'course_name' => $locked->course_name, 'billing_period' => $locked->billing_period,
                 'tuition_amount' => $locked->tuition_amount, 'admission_amount' => $locked->admission_amount,
                 'food_amount' => $locked->food_amount, 'rent_amount' => $locked->rent_amount,
+                'course_discount' => $locked->course_discount, 'hostel_discount' => $locked->hostel_discount,
                 'discount' => $locked->discount, 'total_amount' => $locked->total_amount,
                 'paid_to_date' => Money::decimal($paid), 'remaining' => Money::decimal(Money::cents($locked->total_amount) - $paid),
                 'received_by' => $admin->name,

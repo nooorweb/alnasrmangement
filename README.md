@@ -91,7 +91,7 @@ Approve an enrollment before creating a bill.
 - The first bill includes the course's admission charge; subsequent bills do not repeat it.
 - Hostel bills show class tuition, food and rent separately. Initial monthly amounts are Rs. 5,000, Rs. 15,000 and Rs. 3,000.
 - Hostel settings update food/rent and the hostel course's shared tuition/admission prices.
-- Set a fixed discount amount. Partial payments reduce the remaining balance; overpayments are rejected.
+- Enrollment has separate fixed course and hostel discounts per bill. Course discount reduces tuition; hostel discount reduces food plus rent. Rates are saved when enrollment is confirmed. Discounts carry into new bills, including bills created later in Fees. Editing enrollment discounts affects future bills only; existing bills and receipts retain their amounts. Fees also allows an additional one-off bill discount. Partial payments reduce the remaining balance; overpayments are rejected.
 - Bills can be edited provided their total stays above amounts already paid.
 - Payments are recorded once using a request key. Issued receipts preserve the amounts and balance at the time of payment.
 - After recording a payment in Fees, choose Print receipt. The print layout includes student and office copies.

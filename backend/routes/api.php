@@ -28,7 +28,6 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::get('/enrollments',[EnrollmentController::class,'index']);
     Route::post('/enrollments',[EnrollmentController::class,'store']);
     Route::put('/enrollments/{enrollment}',[EnrollmentController::class,'update']);
-    Route::put('/enrollments/{enrollment}/agreed-fees',[EnrollmentController::class,'updateAgreedFees']);
     Route::delete('/enrollments/{enrollment}',[EnrollmentController::class,'destroy']);
     Route::get('/certificates/enrollments',[CertificateController::class,'enrollments']);
     Route::get('/certificates',[CertificateController::class,'index']);
