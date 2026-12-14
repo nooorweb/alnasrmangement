@@ -23,6 +23,14 @@ class AcademyTest extends TestCase
         $this->admin = Admin::create(['name'=>'Test Administrator','email'=>'admin@example.test','password'=>'a-long-test-password']);
     }
     private function signIn(): void { $this->withToken($this->admin->createToken('test',['admin'])->plainTextToken); }
+    private function provisionDefaultAdmin(): Admin
+    {
+        $this->artisan('alnasr:admin --email=admin@alnasrenglishacademy.com --name=Al-Nasr-Administrator')
+            ->expectsQuestion('Password (at least 12 characters)', 'a-long-test-password')
+            ->expectsQuestion('Confirm password', 'a-long-test-password')
+            ->assertExitCode(0);
+        return Admin::where('email', 'admin@alnasrenglishacademy.com')->firstOrFail();
+    }
     private function application(string $slug = 'hostel-english'): array
     {
         return ['full_name'=>'Test Student','phone'=>'+92 300 1234567','city'=>'Chakdara','mode'=>'physical','course_id'=>Course::where('slug',$slug)->firstOrFail()->id];
@@ -66,15 +74,15 @@ class AcademyTest extends TestCase
     }
     public function test_admin_username_authenticates_with_requested_password_and_issues_a_real_token(): void
     {
+        $account = $this->provisionDefaultAdmin();
         foreach (['courses', 'students', 'enrollments', 'fees', 'hostel'] as $resource) {
             $this->getJson('/api/admin/'.$resource)->assertUnauthorized();
         }
         $this->postJson('/api/admin/courses', [])->assertUnauthorized();
-        $account = Admin::where('email', 'admin@alnasrenglishacademy.com')->firstOrFail();
-        $this->assertTrue(password_verify('admin', $account->password));
+        $this->assertTrue(password_verify('a-long-test-password', $account->password));
         $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'wrong'])
             ->assertUnprocessable()->assertJsonValidationErrors('username');
-        $login = $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'admin'])
+        $login = $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'a-long-test-password'])
             ->assertOk()->assertJsonPath('user.id', $account->id)->assertJsonMissingPath('user.password')->json();
         $this->withToken($login['token']);
         foreach (['profile', 'courses', 'students', 'enrollments', 'fees', 'hostel'] as $resource) {
@@ -85,14 +93,18 @@ class AcademyTest extends TestCase
     }
     public function test_admin_username_respects_disabled_accounts_and_login_rate_limits(): void
     {
-        $account = Admin::where('email', 'admin@alnasrenglishacademy.com')->firstOrFail();
+        $account = $this->provisionDefaultAdmin();
         $account->update(['is_active' => false]);
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'admin'])
+            $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'a-long-test-password'])
                 ->assertUnprocessable();
         }
-        $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'admin'])
+        $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'a-long-test-password'])
             ->assertStatus(429);
+    }
+    public function test_default_admin_migration_does_not_create_an_account(): void
+    {
+        $this->assertDatabaseMissing('admins', ['email' => 'admin@alnasrenglishacademy.com']);
     }
     public function test_public_catalog_hides_inactive_courses(): void
     {
@@ -184,6 +196,71 @@ class AcademyTest extends TestCase
         $this->assertSame('23500.00',$next['total_amount']);
         $this->assertSame('5000.00',Fee::find($first['id'])->tuition_amount);
     }
+    public function test_enrollment_captures_rates_once_and_future_bills_use_the_snapshot(): void
+    {
+        $this->signIn();
+        $course = Course::where('slug', 'hostel-english')->firstOrFail();
+        $course->update(['fee' => '6000', 'admission_fee' => '12000']);
+        \App\Models\HostelSetting::where('course_id', $course->id)->update(['food_fee' => '17000', 'rent_fee' => '4000']);
+        $this->postJson('/api/enrollments', $this->application())->assertCreated();
+        $enrollment = Enrollment::latest('id')->firstOrFail();
+        $this->putJson('/api/admin/enrollments/'.$enrollment->id, [
+            'student_id' => $enrollment->student_id, 'course_id' => $course->id,
+            'mode' => 'physical', 'status' => 'enrolled',
+        ])->assertOk()->assertJsonPath('agreed_tuition', '6000.00')
+            ->assertJsonPath('agreed_admission', '12000.00')
+            ->assertJsonPath('agreed_food', '17000.00')
+            ->assertJsonPath('agreed_rent', '4000.00');
+        $course->update(['fee' => '9000', 'admission_fee' => '20000']);
+        \App\Models\HostelSetting::where('course_id', $course->id)->update(['food_fee' => '25000', 'rent_fee' => '8000']);
+        $bill = $this->postJson('/api/admin/fees', [
+            'enrollment_id' => $enrollment->id, 'billing_period' => '2027-03', 'discount' => '0',
+        ])->assertCreated()->json();
+        $this->assertSame('6000.00', $bill['tuition_amount']);
+        $this->assertSame('12000.00', $bill['admission_amount']);
+        $this->assertSame('17000.00', $bill['food_amount']);
+        $this->assertSame('4000.00', $bill['rent_amount']);
+    }
+    public function test_agreed_fees_require_a_reason_and_append_a_change_note(): void
+    {
+        $enrollment = $this->approved();
+        $this->signIn();
+        $url = '/api/admin/enrollments/'.$enrollment->id.'/agreed-fees';
+        $this->putJson($url, [])->assertUnprocessable()->assertJsonValidationErrors(['agreed_tuition', 'reason']);
+        $updated = $this->putJson($url, [
+            'agreed_tuition' => '7000', 'agreed_admission' => '15000',
+            'agreed_food' => '18000', 'agreed_rent' => '3500', 'reason' => 'Family discount agreed',
+        ])->assertOk()->assertJsonPath('agreed_tuition', '7000.00')->json();
+        $this->assertStringContainsString('Test Administrator', $updated['notes']);
+        $this->assertStringContainsString('tuition=5000.00', $updated['notes']);
+        $this->assertStringContainsString('tuition=7000.00', $updated['notes']);
+        $this->assertStringContainsString('Family discount agreed', $updated['notes']);
+    }
+    public function test_admission_total_limit_is_enforced_on_bill_create_and_update(): void
+    {
+        $enrollment = $this->approved();
+        $this->signIn();
+        $first = $this->postJson('/api/admin/fees', [
+            'enrollment_id' => $enrollment->id, 'billing_period' => '2027-01', 'discount' => '0',
+        ])->assertCreated()->json();
+        $second = $this->postJson('/api/admin/fees', [
+            'enrollment_id' => $enrollment->id, 'billing_period' => '2027-02', 'discount' => '0',
+        ])->assertCreated()->json();
+        $fields = array_intersect_key($second, array_flip(['tuition_amount', 'admission_amount', 'food_amount', 'rent_amount', 'discount']));
+        $fields['admission_amount'] = '0.01';
+        $this->putJson('/api/admin/fees/'.$second['id'], $fields)->assertUnprocessable()->assertJsonValidationErrors('admission_amount');
+
+        $other = $this->approved();
+        $other->update(['agreed_admission' => '100']);
+        Fee::create([
+            'enrollment_id' => $other->id, 'billing_period' => '2027-01', 'course_name' => 'Existing',
+            'tuition_amount' => '5000', 'admission_amount' => '101', 'food_amount' => '0', 'rent_amount' => '0', 'discount' => '0',
+        ]);
+        $this->postJson('/api/admin/fees', [
+            'enrollment_id' => $other->id, 'billing_period' => '2027-02', 'discount' => '0',
+        ])->assertUnprocessable()->assertJsonValidationErrors('admission_amount');
+        $this->assertGreaterThan(0, $first['id']);
+    }
     public function test_partial_payments_retry_safely_and_receipts_retain_original_balances(): void
     {
         $enrollment=$this->approved();$this->signIn();
@@ -204,6 +281,24 @@ class AcademyTest extends TestCase
         $this->postJson('/api/admin/fees/'.$fee['id'].'/payments',$payment)->assertUnprocessable();
         $edit['discount']='999999';
         $this->putJson('/api/admin/fees/'.$fee['id'],$edit)->assertUnprocessable();
+    }
+    public function test_payments_can_be_voided_once_and_no_delete_endpoint_is_exposed(): void
+    {
+        $enrollment = $this->approved('content-creation-video-shooting-editing');
+        $this->signIn();
+        $fee = $this->postJson('/api/admin/fees', [
+            'enrollment_id' => $enrollment->id, 'billing_period' => 'package', 'discount' => '0',
+        ])->assertCreated()->json();
+        $payment = $this->postJson('/api/admin/fees/'.$fee['id'].'/payments', [
+            'amount' => '1000', 'payment_date' => '2027-01-01', 'method' => 'cash', 'request_key' => (string) Str::uuid(),
+        ])->assertCreated()->json();
+        $url = '/api/admin/payments/'.$payment['id'].'/void';
+        $this->postJson($url, [])->assertUnprocessable()->assertJsonValidationErrors('void_reason');
+        $this->postJson($url, ['void_reason' => 'Entered against wrong student'])->assertOk()->assertJsonPath('void_reason', 'Entered against wrong student');
+        $this->postJson($url, ['void_reason' => 'Duplicate attempt'])->assertConflict();
+        $this->deleteJson('/api/admin/payments/'.$payment['id'])->assertNotFound();
+        $this->getJson('/api/admin/fees')->assertOk()->assertJsonPath('0.paid', '0.00')->assertJsonPath('0.remaining', '10000.00')
+            ->assertJsonPath('0.payments.0.void_reason', 'Entered against wrong student');
     }
     public function test_new_courses_use_package_prices_without_admission_and_kids_later_phases_need_confirmed_prices(): void
     {

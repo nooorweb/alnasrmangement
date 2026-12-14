@@ -50,5 +50,6 @@ mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data
 # Run Artisan directly because shared hosting disables Composer subprocesses.
 "$php_bin" artisan package:discover --no-interaction
 "$php_bin" artisan config:clear
+PHP_BIN="$php_bin" /bin/bash ./backup-db.sh
 "$php_bin" artisan migrate --force --no-interaction
 "$php_bin" artisan migrate:status --no-interaction
