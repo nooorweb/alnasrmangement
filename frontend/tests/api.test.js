@@ -33,6 +33,8 @@ test('API requests match Laravel routes and handle authentication and server fai
   assert.equal(JSON.parse(request.body).email, 'admin@alnasrenglishacademy.com');
   await api('auth/login', { method: 'POST', publicRequest: true, body: { username: 'staff@example.test', password: 'staff-password' } });
   assert.equal(JSON.parse(request.body).email, 'staff@example.test');
+  await api('auth/login', { method: 'POST', publicRequest: true, body: { username: ' office ', password: 'staff-password' } });
+  assert.deepEqual(JSON.parse(request.body), { username: 'office', password: 'staff-password' }, 'Plain usernames must not be submitted as invalid email addresses');
   await api('auth/login', { method: 'POST', publicRequest: true, body: { email: 'legacy@example.test', password: 'legacy-password' } });
   assert.deepEqual(JSON.parse(request.body), { email: 'legacy@example.test', password: 'legacy-password' });
 

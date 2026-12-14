@@ -53,7 +53,7 @@ export async function api(path, { method = 'GET', body, publicRequest = false } 
 async function request(path, { method, body, publicRequest }) {
   if (publicRequest && path === 'auth/login' && body?.username) {
     const username = body.username.trim();
-    body = { ...body, username, email: username.toLowerCase() === 'admin' ? 'admin@alnasrenglishacademy.com' : username };
+    body = { ...body, username, email: username.toLowerCase() === 'admin' ? 'admin@alnasrenglishacademy.com' : username.includes('@') ? username : undefined };
   }
   const token = sessionStorage.getItem('alnasr.token');
   const form = body instanceof FormData;
