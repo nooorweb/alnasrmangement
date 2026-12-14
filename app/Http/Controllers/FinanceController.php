@@ -22,6 +22,7 @@ class FinanceController
     public function update(Request $request, Fee $fee, BillingService $billing)
     {
         $rules = array_fill_keys(['tuition_amount','admission_amount','food_amount','rent_amount','discount'], 'required|numeric|min:0|max:9999999999.99|decimal:0,2');
+        $rules += array_fill_keys(['course_discount','hostel_discount'], 'sometimes|required|numeric|min:0|max:9999999999.99|decimal:0,2');
         return $billing->update($fee,$request->validate($rules));
     }
     public function pay(Request $request, Fee $fee, BillingService $billing)

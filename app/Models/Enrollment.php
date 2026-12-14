@@ -4,7 +4,7 @@ use Illuminate\Database\Eloquent\Model;
 class Enrollment extends Model
 {
     protected $guarded = ['id'];
-    protected function casts(): array { return ['start_date' => 'date:Y-m-d', 'agreed_tuition' => 'decimal:2', 'agreed_admission' => 'decimal:2', 'agreed_food' => 'decimal:2', 'agreed_rent' => 'decimal:2']; }
+    protected function casts(): array { return ['course_discount' => 'decimal:2', 'hostel_discount' => 'decimal:2', 'start_date' => 'date:Y-m-d', 'tuition_rate' => 'decimal:2', 'admission_rate' => 'decimal:2', 'food_rate' => 'decimal:2', 'rent_rate' => 'decimal:2']; }
     public function student() { return $this->belongsTo(Student::class); }
     public function course() { return $this->belongsTo(Course::class); }
     public function fees() { return $this->hasMany(Fee::class); }

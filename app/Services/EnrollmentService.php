@@ -50,16 +50,26 @@ class EnrollmentService
             ];
             $firstEnrollment = $status === 'enrolled'
                 && (!$enrollment || $enrollment->status !== 'enrolled')
-                && (!$enrollment || $enrollment->agreed_admission === null);
+                && (!$enrollment || $enrollment->admission_rate === null);
+            $firstEnrollment = $firstEnrollment || ($enrollment && !$existingCourse);
             if ($firstEnrollment) {
                 $hostel = $course->is_hostel ? HostelSetting::where('course_id', $course->id)->first() : null;
                 $values += [
-                    'agreed_tuition' => $course->fee,
-                    'agreed_admission' => $course->admission_fee,
-                    'agreed_food' => $hostel?->food_fee ?? '0',
-                    'agreed_rent' => $hostel?->rent_fee ?? '0',
+                    'tuition_rate' => $course->fee,
+                    'admission_rate' => $course->admission_fee,
+                    'food_rate' => $hostel?->food_fee ?? '0',
+                    'rent_rate' => $hostel?->rent_fee ?? '0',
                 ];
             }
+            $hostel = $course->is_hostel ? HostelSetting::where('course_id', $course->id)->first() : null;
+            $courseDiscount = $admin ? ($data['course_discount'] ?? $enrollment?->course_discount ?? '0') : '0';
+            $hostelDiscount = $admin ? ($data['hostel_discount'] ?? $enrollment?->hostel_discount ?? '0') : '0';
+            $tuition = $values['tuition_rate'] ?? $enrollment?->tuition_rate ?? $course->fee ?? '0';
+            $food = $values['food_rate'] ?? $enrollment?->food_rate ?? $hostel?->food_fee ?? '0';
+            $rent = $values['rent_rate'] ?? $enrollment?->rent_rate ?? $hostel?->rent_fee ?? '0';
+            if (Money::cents($courseDiscount) > Money::cents($tuition)) throw ValidationException::withMessages(['course_discount' => 'Course discount cannot exceed tuition.']);
+            if (Money::cents($hostelDiscount) > ($course->is_hostel ? Money::cents($food) + Money::cents($rent) : 0)) throw ValidationException::withMessages(['hostel_discount' => 'Hostel discount cannot exceed food and rent charges.']);
+            $values += ['course_discount' => $courseDiscount, 'hostel_discount' => $hostelDiscount];
             if ($enrollment) $enrollment->update($values);
             else $enrollment = Enrollment::create($values + ['reference' => $reference ?? 'AN-'.strtoupper(Str::random(12)), 'source' => $admin ? 'admin' : 'web']);
             if ($bill !== null) {

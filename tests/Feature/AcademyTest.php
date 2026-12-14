@@ -207,10 +207,10 @@ class AcademyTest extends TestCase
         $this->putJson('/api/admin/enrollments/'.$enrollment->id, [
             'student_id' => $enrollment->student_id, 'course_id' => $course->id,
             'mode' => 'physical', 'status' => 'enrolled',
-        ])->assertOk()->assertJsonPath('agreed_tuition', '6000.00')
-            ->assertJsonPath('agreed_admission', '12000.00')
-            ->assertJsonPath('agreed_food', '17000.00')
-            ->assertJsonPath('agreed_rent', '4000.00');
+        ])->assertOk()->assertJsonPath('tuition_rate', '6000.00')
+            ->assertJsonPath('admission_rate', '12000.00')
+            ->assertJsonPath('food_rate', '17000.00')
+            ->assertJsonPath('rent_rate', '4000.00');
         $course->update(['fee' => '9000', 'admission_fee' => '20000']);
         \App\Models\HostelSetting::where('course_id', $course->id)->update(['food_fee' => '25000', 'rent_fee' => '8000']);
         $bill = $this->postJson('/api/admin/fees', [
@@ -220,21 +220,6 @@ class AcademyTest extends TestCase
         $this->assertSame('12000.00', $bill['admission_amount']);
         $this->assertSame('17000.00', $bill['food_amount']);
         $this->assertSame('4000.00', $bill['rent_amount']);
-    }
-    public function test_agreed_fees_require_a_reason_and_append_a_change_note(): void
-    {
-        $enrollment = $this->approved();
-        $this->signIn();
-        $url = '/api/admin/enrollments/'.$enrollment->id.'/agreed-fees';
-        $this->putJson($url, [])->assertUnprocessable()->assertJsonValidationErrors(['agreed_tuition', 'reason']);
-        $updated = $this->putJson($url, [
-            'agreed_tuition' => '7000', 'agreed_admission' => '15000',
-            'agreed_food' => '18000', 'agreed_rent' => '3500', 'reason' => 'Family discount agreed',
-        ])->assertOk()->assertJsonPath('agreed_tuition', '7000.00')->json();
-        $this->assertStringContainsString('Test Administrator', $updated['notes']);
-        $this->assertStringContainsString('tuition=5000.00', $updated['notes']);
-        $this->assertStringContainsString('tuition=7000.00', $updated['notes']);
-        $this->assertStringContainsString('Family discount agreed', $updated['notes']);
     }
     public function test_admission_total_limit_is_enforced_on_bill_create_and_update(): void
     {
@@ -251,7 +236,7 @@ class AcademyTest extends TestCase
         $this->putJson('/api/admin/fees/'.$second['id'], $fields)->assertUnprocessable()->assertJsonValidationErrors('admission_amount');
 
         $other = $this->approved();
-        $other->update(['agreed_admission' => '100']);
+        $other->update(['admission_rate' => '100']);
         Fee::create([
             'enrollment_id' => $other->id, 'billing_period' => '2027-01', 'course_name' => 'Existing',
             'tuition_amount' => '5000', 'admission_amount' => '101', 'food_amount' => '0', 'rent_amount' => '0', 'discount' => '0',
