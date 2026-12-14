@@ -99,6 +99,7 @@ export function Students() {
 export function Enrollments(){
   const editor=useEditor('enrollments'),students=useRecords('students',editor.version),courses=useRecords('courses',editor.version);
   const [searchParams,setSearchParams]=useSearchParams();
+  const [editingFees,setEditingFees]=useState(null);
   const studentPrefill=searchParams.get('student_id'),coursePrefill=searchParams.get('course_id');
   const [selectedCourse,setSelectedCourse]=useState('');
   const [selectedStudent,setSelectedStudent]=useState('');
@@ -128,6 +129,13 @@ export function Enrollments(){
     try{await api('enrollments'+(editor.editing.id?'/'+editor.editing.id:''),{method:editor.editing.id?'PUT':'POST',body:values});editor.done(values.initial_bill ? 'Enrollment saved. The bill and balance are available in Fees.' : 'Enrollment saved.');}
     catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
+  async function saveAgreedFees(event){
+    event.preventDefault();editor.setBusy(true);editor.setError('');editor.setErrors({});
+    try{
+      await api(`enrollments/${editingFees.id}/agreed-fees`,{method:'PUT',body:Object.fromEntries(new FormData(event.currentTarget))});
+      setEditingFees(null);editor.setVersion(v=>v+1);editor.setMessage('Agreed fees saved.');
+    }catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
+  }
   return <><div className="page-heading"><div><h1>Enrollments</h1><p>Review applications and confirm the student’s course.</p></div><button className="primary" onClick={()=>edit({status:'pending',mode:'physical'})}>Add enrollment</button></div><Alert error={editor.error || editor.records.error || students.error || courses.error} message={editor.message}/>
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}><h2 className="full-width">{editor.editing.id?'Edit enrollment':'New enrollment'}</h2>
       <Field label="Student" name="student_id" errors={editor.errors}><select name="student_id" required value={selectedStudent} onChange={event=>setSelectedStudent(event.target.value)}><option value="">Choose a student</option>{students.data?.map(s=><option value={s.id} key={s.id}>{s.full_name} · {s.phone}</option>)}</select></Field>
@@ -145,6 +153,17 @@ export function Enrollments(){
       </>}
       <Field label="Notes (optional)" name="notes" className="full-width" errors={editor.errors}><textarea name="notes" rows="3" defaultValue={editor.editing.notes || ''}/></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data?<Table columns={['Student / reference','Course','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td>{row.mode}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<p role="status">Loading enrollments…</p>}
+    {editingFees&&<form className="panel form-grid" onSubmit={saveAgreedFees} key={editingFees.id}>
+      <h2 className="full-width">Edit agreed fees · {editingFees.student.full_name}</h2>
+      {[
+        ['Tuition','agreed_tuition',editingFees.course.fee],
+        ['Admission','agreed_admission',editingFees.course.admission_fee],
+        ['Food','agreed_food',editingFees.course.food_fee ?? '0'],
+        ['Rent','agreed_rent',editingFees.course.rent_fee ?? '0'],
+      ].map(([label,name,fallback])=><Field key={name} label={`${label} (Rs)`} name={name} type="number" min="0" step="0.01" required defaultValue={editingFees[name] ?? fallback ?? '0'} errors={editor.errors}/>)}
+      <Field label="Reason (required)" name="reason" required minLength="3" maxLength="300" className="full-width" errors={editor.errors}/>
+      <FormActions busy={editor.busy} cancel={()=>setEditingFees(null)} label="Save agreed fees"/>
+    </form>}
+    {editor.records.data?<Table columns={['Student / reference','Course','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td>{row.mode}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button>{['enrolled','completed'].includes(row.status)&&<button onClick={()=>{editor.setError('');editor.setErrors({});setEditingFees(row);}}>Edit agreed fees</button>}<button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<p role="status">Loading enrollments…</p>}
   </>;
 }

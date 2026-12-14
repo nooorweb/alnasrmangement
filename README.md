@@ -45,7 +45,6 @@ Use PHP 8.4 (installed at C:\php84\php.exe), not XAMPP's PHP 8.0. Apache's PHP c
       scripts/provision-local.php
       tests/                    SQL import and browser checks
       schema.sql
-      LOCAL-ADMIN.txt           Local-only generated credentials; never publish
       README.md
 
 No old Git metadata, old credentials, old students or unrelated modules are included. The old source remains outside this folder at D:\alnasr-legacy-reference-20261209 for reference.
@@ -54,13 +53,13 @@ No old Git metadata, old credentials, old students or unrelated modules are incl
 
 1. Start MySQL in XAMPP. Copy this folder to C:\xampp\htdocs\alnasr if desired. The root .htaccess prevents Apache from exposing source/configuration files. Laravel is served separately with PHP 8.4.
 2. In backend, run composer install. Copy .env.example to .env only on a fresh installation; set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD. Generate a new application key with php artisan key:generate.
-3. Create database alnasr_academy in phpMyAdmin and import schema.sql into the empty database. It includes course seeds and baseline migration records. Run php artisan migrate afterward to apply newer migrations and create the default administrator. Alternatively, create the empty database and run php artisan migrate --seed. Do not import the SQL into a database containing live records.
-4. Sign in with username admin and password admin. The default-administrator migration provisions this account with a hashed password. Existing administrators can also sign in using their email address. Change the default password in My profile; additional accounts can be created with php artisan alnasr:admin.
+3. Create database alnasr_academy in phpMyAdmin and import schema.sql into the empty database. It includes course seeds and baseline migration records. Run php artisan migrate afterward to apply newer migrations. Alternatively, create the empty database and run php artisan migrate --seed. Do not import the SQL into a database containing live records.
+4. Create an administrator with `php artisan alnasr:admin`; the command prompts for a name, email and password. Migrations never create or change administrator accounts. Existing administrators can sign in using their email address.
 5. The built admin is already in backend/public/admin. To rebuild it, run npm ci and npm run build:laravel in frontend.
 6. From backend, run C:\php84\php.exe artisan serve --host=127.0.0.1 --port=8000.
 7. In D:\Al Nasir, set ALNASR_API_URL=http://127.0.0.1:8000/api in .env.local, then run npm install, npm run build and npm start. The local API URL is also the development default.
 
-The existing local installation has its database and application key configured. The default login is admin / admin after migrations run; older generated administrator credentials in LOCAL-ADMIN.txt also remain valid. Change the default password in My profile after signing in. SQL exports contain no administrator or authentication records.
+SQL exports contain no administrator or authentication records. Create administrator accounts explicitly with `php artisan alnasr:admin`.
 
 For frontend development, run npm run dev in frontend and open http://localhost:3001/. Vite proxies API requests to port 8000. The normal built dashboard needs no Vite process.
 
@@ -142,7 +141,7 @@ For local frontend development, copy `frontend/.env.example` to `frontend/.env`,
 
 Live administration is the default and requires login. Leave `VITE_PREVIEW_MODE` unset or set it to `false` in Vercel. An explicit `VITE_PREVIEW_MODE=true` enables an optional sample preview that blocks writes and makes no production API calls; remove that override and rebuild before managing real courses. Preview does not create or change database records.
 
-The backend must have successful migrations before live login and admin records can work. The `2026_12_12_000002_provision_default_admin` migration provisions username `admin` (email `admin@alnasrenglishacademy.com`) with password `admin`, revokes any previous tokens for that account, and leaves other administrators unchanged. It runs once, so subsequent deployments preserve later password changes. Anyone who knows these shared credentials can manage academy records. A frontend build does not create database tables or provision administrators; deploy both the frontend and backend.
+The backend must have successful migrations before live login and admin records can work. Migrations do not provision administrator accounts; create one explicitly with `php artisan alnasr:admin` on the server. A frontend build does not create database tables or provision administrators; deploy both the frontend and backend.
 ## cPanel Git deployment
 
 The production repository is `/home4/globala6/api.alnasrenglishacademy.com/app`, checked out on `backend-deploy`. The API domain document root must be `/home4/globala6/api.alnasrenglishacademy.com/app/public`, using EasyApache PHP 8.4 (`ea-php84`) with Fileinfo enabled. The web handler and deployment CLI must use the same PHP package. The alternative `alt-php84` handler on this host lacks Fileinfo and fails image storage with `Class "finfo" not found`. Only `public/` is served; `.env`, application code and `.git` stay outside the document root.
@@ -163,8 +162,14 @@ The host must allow Cron Jobs and outbound HTTPS to GitHub, Composer and package
 
 `backend/sync.sh` serializes scheduled runs, fetches the backend-only branch, permits only fast-forward updates and runs `deploy.sh` when the commit differs from the last successful deployment. It records success only after the deployment script exits successfully. An unchanged successful commit is skipped; a failed deployment is retried on the next cron run. For a manual retry of an already successful commit, use cPanel's Deploy HEAD Commit button.
 
-`backend/deploy.sh` serializes deployments, locates PHP 8.4 and Composer (or downloads the official installer with SHA-384 verification), installs locked production dependencies, clears old configuration, and runs `artisan migrate --force` followed by `artisan migrate:status`. Existing `.env`, dependencies, uploads and runtime files are ignored by Git. Migrations run only after dependency installation succeeds; failures stop deployment and are logged outside the public directory.
+`backend/deploy.sh` serializes deployments, locates PHP 8.4 and Composer (or downloads the official installer with SHA-384 verification), installs locked production dependencies, clears old configuration, runs a compressed MySQL backup, then runs `artisan migrate --force` followed by `artisan migrate:status`. Backups are stored outside the web root in `$HOME/db_backups`; deployment aborts if the database dump fails. The script retains the 14 newest backups. Existing `.env`, dependencies, uploads and runtime files are ignored by Git. Migrations run only after dependency installation and backup succeed; failures stop deployment and are logged outside the public directory.
 
-Database changes must be committed as Laravel migrations. Deployments never run `migrate:fresh`, rollback, seeders, or SQL imports. Review schema changes and back up live data before deploying destructive migrations. Do not import `schema.sql` when using migrations. The `2026_12_12_000001_reconcile_public_courses` data migration inserts missing catalog courses and hostel rates, matching courses by slug or case-insensitive trimmed name. It preserves existing course details, active status and prices, and its rollback retains catalog records. The default administrator is provisioned by the subsequent migration; no separate seed command is needed. Its rollback preserves the account and linked payment history.
+To also create a backup every day at 02:00 server time, add this cPanel cron entry:
+
+    0 2 * * * /bin/bash /home4/globala6/api.alnasrenglishacademy.com/app/backup-db.sh >> /home4/globala6/alnasr-backup.log 2>&1
+
+The command uses the backend `.env` and PHP 8.4 configuration and keeps the same 14-backup retention limit.
+
+Database changes must be committed as Laravel migrations. Deployments never run `migrate:fresh`, rollback, seeders, or SQL imports. Review schema changes and back up live data before deploying destructive migrations. Do not import `schema.sql` when using migrations. The `2026_12_12_000001_reconcile_public_courses` data migration inserts missing catalog courses and hostel rates, matching courses by slug or case-insensitive trimmed name. It preserves existing course details, active status and prices, and its rollback retains catalog records. The `2026_12_12_000002_provision_default_admin` migration is intentionally empty; create administrators with the existing Artisan command.
 
 Manual deployment remains available through cPanel > Git Version Control > Manage > Pull or Deploy > Update from Remote > Deploy HEAD Commit. Check `/up`, `/api/health`, `/api/courses`, and `/admin/` afterward. The public website's server-only API URL is `https://api.alnasrenglishacademy.com/api`; configure and deploy that website separately.

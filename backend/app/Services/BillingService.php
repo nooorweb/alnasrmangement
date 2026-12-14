@@ -17,6 +17,15 @@ class BillingService
         if (Money::cents($fee->discount) > $gross) throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the charges.']);
         if (Money::cents($fee->total_amount) < Money::cents($fee->paid)) throw ValidationException::withMessages(['discount' => 'The revised bill cannot be less than payments already received.']);
     }
+    private function checkAdmissionLimit(Enrollment $enrollment, Fee $fee): void
+    {
+        $admissionTotal = Money::cents($fee->admission_amount)
+            + $enrollment->fees()->where('id', '!=', $fee->id)->pluck('admission_amount')->sum(fn ($amount) => Money::cents($amount));
+        $limit = Money::cents($enrollment->agreed_admission ?? $enrollment->course->admission_fee);
+        if ($admissionTotal > $limit) {
+            throw ValidationException::withMessages(['admission_amount' => 'Total admission charges cannot exceed the agreed admission fee.']);
+        }
+    }
     public function create(array $data): Fee
     {
         return DB::transaction(function () use ($data) {
@@ -32,17 +41,19 @@ class BillingService
             };
             if (!$valid) throw ValidationException::withMessages(['billing_period' => 'Use YYYY-MM for monthly fees, package for a package, or phase-1 through phase-4 for kids. Confirm unannounced course pricing first.']);
             if ($enrollment->fees()->where('billing_period',$period)->exists()) throw ValidationException::withMessages(['billing_period' => 'A bill already exists for this period.']);
-            $tuition = $data['tuition_amount'] ?? $course->fee;
+            $tuition = $data['tuition_amount'] ?? $enrollment->agreed_tuition ?? $course->fee;
             if ($tuition === null || ($course->billing_basis === 'phase' && $period !== 'phase-1' && !isset($data['tuition_amount']))) throw ValidationException::withMessages(['tuition_amount' => 'Enter the confirmed fee for this phase; later-phase fees are not published.']);
             $hostel = $course->is_hostel ? HostelSetting::where('course_id',$course->id)->firstOrFail() : null;
             $fee = new Fee([
                 'enrollment_id' => $enrollment->id, 'billing_period' => $period, 'course_name' => $course->name,
-                'tuition_amount' => $tuition, 'admission_amount' => $enrollment->fees()->exists() ? '0' : $course->admission_fee,
-                'food_amount' => $hostel?->food_fee ?? '0', 'rent_amount' => $hostel?->rent_fee ?? '0',
+                'tuition_amount' => $tuition, 'admission_amount' => $enrollment->fees()->exists() ? '0' : ($enrollment->agreed_admission ?? $course->admission_fee),
+                'food_amount' => $enrollment->agreed_food ?? $hostel?->food_fee ?? '0',
+                'rent_amount' => $enrollment->agreed_rent ?? $hostel?->rent_fee ?? '0',
                 'discount' => $data['discount'] ?? '0',
             ]);
             $fee->setRelation('payments',collect());
             $this->checkTotal($fee);
+            $this->checkAdmissionLimit($enrollment, $fee);
             $fee->save();
             return $fee->fresh(['payments','enrollment.student']);
         });
@@ -50,12 +61,26 @@ class BillingService
     public function update(Fee $fee, array $data): Fee
     {
         return DB::transaction(function () use ($fee,$data) {
+            $enrollment = Enrollment::lockForUpdate()->findOrFail($fee->enrollment_id);
+            $enrollment->load('course');
             $locked = Fee::lockForUpdate()->findOrFail($fee->id);
             $locked->load('payments');
             $locked->fill($data);
             $this->checkTotal($locked);
+            $this->checkAdmissionLimit($enrollment, $locked);
             $locked->save();
             return $locked->fresh(['payments','enrollment.student']);
+        });
+    }
+    public function void(Payment $payment, string $reason): Payment
+    {
+        return DB::transaction(function () use ($payment, $reason) {
+            $candidate = Payment::findOrFail($payment->id);
+            Fee::lockForUpdate()->findOrFail($candidate->fee_id);
+            $locked = Payment::lockForUpdate()->findOrFail($payment->id);
+            abort_if($locked->voided_at, 409, 'This payment has already been voided.');
+            $locked->update(['voided_at' => now(), 'void_reason' => $reason]);
+            return $locked->fresh();
         });
     }
     public function pay(Fee $fee, array $data, Admin $admin): Payment

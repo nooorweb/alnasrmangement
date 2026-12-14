@@ -23,6 +23,10 @@ class CourseImageTest extends TestCase
             'name' => 'Image course', 'slug' => 'image-course', 'description' => 'Course image test.',
             'billing_basis' => 'package', 'mode' => 'physical',
         ]);
+        $this->artisan('alnasr:admin --email=admin@alnasrenglishacademy.com --name=Image-Test-Administrator')
+            ->expectsQuestion('Password (at least 12 characters)', 'a-long-test-password')
+            ->expectsQuestion('Confirm password', 'a-long-test-password')
+            ->assertExitCode(0);
         $admin = Admin::where('email', 'admin@alnasrenglishacademy.com')->firstOrFail();
         $this->withToken($admin->createToken('test', ['admin'])->plainTextToken);
     }

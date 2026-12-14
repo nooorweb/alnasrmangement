@@ -3,6 +3,7 @@ namespace App\Services;
 use App\Models\Admin;
 use App\Models\Course;
 use App\Models\Enrollment;
+use App\Models\HostelSetting;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,6 +48,18 @@ class EnrollmentService
                 'preferred_schedule' => $data['preferred_schedule'] ?? null, 'start_date' => $data['start_date'] ?? null,
                 'notes' => $data['notes'] ?? null, 'status' => $status,
             ];
+            $firstEnrollment = $status === 'enrolled'
+                && (!$enrollment || $enrollment->status !== 'enrolled')
+                && (!$enrollment || $enrollment->agreed_admission === null);
+            if ($firstEnrollment) {
+                $hostel = $course->is_hostel ? HostelSetting::where('course_id', $course->id)->first() : null;
+                $values += [
+                    'agreed_tuition' => $course->fee,
+                    'agreed_admission' => $course->admission_fee,
+                    'agreed_food' => $hostel?->food_fee ?? '0',
+                    'agreed_rent' => $hostel?->rent_fee ?? '0',
+                ];
+            }
             if ($enrollment) $enrollment->update($values);
             else $enrollment = Enrollment::create($values + ['reference' => $reference ?? 'AN-'.strtoupper(Str::random(12)), 'source' => $admin ? 'admin' : 'web']);
             if ($bill !== null) {
