@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { Alert, Table, useRecords } from './ui';
+import { Spinner, Alert, Table, useRecords } from './ui';
 import CertificatePreview from './components/CertificatePreview';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 7;
 
 function pageQuery(page, filters) {
   const params = new URLSearchParams({ page: String(page), per_page: String(PAGE_SIZE) });
@@ -129,7 +129,7 @@ export default function Certificates() {
 
     <section className="panel certificate-list-panel" role="tabpanel" id="certificate-panel-generate" aria-labelledby="certificate-tab-generate" tabIndex={0} hidden={activeTab !== 'generate'}>
       <div className="page-heading"><div><h2>Ready to issue</h2><p>{candidates.total} completed {candidates.total === 1 ? 'enrollment' : 'enrollments'} match these filters.</p></div></div>
-      {loadingCandidates ? <p role="status">Loading completed enrollments…</p> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters." render={row => <tr key={row.id}>
+      {loadingCandidates ? <Spinner/> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters." render={row => <tr key={row.id}>
         <td><strong>{row.reference}</strong></td><td><strong>{row.student.full_name}</strong><small>{row.student.father_name || 'Father / guardian not recorded'}</small></td><td>{row.student.phone}<small>{row.student.email || '—'}</small></td><td>{row.course.name}</td><td>{row.course.duration || '—'}</td><td>{row.start_date || '—'}</td><td><button className="primary" type="button" disabled={generatingId !== null} onClick={() => generate(row)}>{generatingId === row.id ? 'Generating…' : 'Generate certificate'}</button></td>
       </tr>}/>}
       <Pagination page={candidates.current_page || candidatePage} lastPage={candidates.last_page || 1} onChange={setCandidatePage}/>
@@ -137,7 +137,7 @@ export default function Certificates() {
 
     <section className="panel certificate-list-panel" role="tabpanel" id="certificate-panel-issued" aria-labelledby="certificate-tab-issued" tabIndex={0} hidden={activeTab !== 'issued'}>
       <div className="page-heading"><div><h2>Issued certificates</h2><p>Certificates are stored with a snapshot of the student, course, and enrollment details at issue time.</p></div></div>
-      {loadingIssued ? <p role="status">Loading issued certificates…</p> : <Table columns={['Certificate no.','Student','Course','Enrollment','Issued','Status','Action']} rows={issued.data} empty="No certificates have been issued for these filters." render={row => <tr key={row.id}>
+      {loadingIssued ? <Spinner/> : <Table columns={['Certificate no.','Student','Course','Enrollment','Issued','Status','Action']} rows={issued.data} empty="No certificates have been issued for these filters." render={row => <tr key={row.id}>
         <td><strong>{row.certificate_number}</strong></td><td>{row.student_name}</td><td>{row.course_title}</td><td>{row.enrollment_reference}</td><td>{row.issued_date}</td><td><span className="badge active">{row.status}</span></td><td><button type="button" onClick={() => setPreview(row)}>Preview / print</button></td>
       </tr>}/>}
       <Pagination page={issued.current_page || certificatePage} lastPage={issued.last_page || 1} onChange={setCertificatePage}/>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Pencil } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { money } from '../api';
 
 export default function CourseCard({ course, onEdit, onDelete }) {
@@ -9,7 +9,6 @@ export default function CourseCard({ course, onEdit, onDelete }) {
   return <article className="admin-course-card" aria-labelledby={titleId}>
     <div className="admin-course-header">
       <div className="admin-course-badges"><span className={'badge '+(course.is_active?'active':'')}>{course.is_active?'Active':'Inactive'}</span><span className="badge">{course.mode==='both'?'Online and physical':course.mode}</span></div>
-      <button type="button" className="admin-course-edit-icon" onClick={onEdit} aria-label={'Edit '+course.name} title="Edit course"><Pencil size={15} aria-hidden="true"/></button>
     </div>
     <div className="admin-course-media">
       {hasImage ? <img src={course.image_url} alt={course.name} loading="lazy" onError={()=>setFailedImage(course.image_url)}/> : <div className="admin-course-placeholder" role="img" aria-label={'No image uploaded for '+course.name}><BookOpen size={24} aria-hidden="true"/><span>No image uploaded</span></div>}

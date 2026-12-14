@@ -3,10 +3,10 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { BookOpen, Users, ClipboardList, Home, Wallet, BedDouble, UserRound, LogOut, Menu, X, Award } from 'lucide-react';
 
 const navigation = [
+  ['Dashboard','/',Home],
   ['Students','/students',Users],['Enrollments','/enrollments',ClipboardList],['Courses','/courses',BookOpen],['Fees','/fees',Wallet],
   ['Certificates','/certificates',Award],
-  ['Hostel fees','/hostel',BedDouble],['My profile','/profile',UserRound],
-  ['Dashboard','/',Home],
+  ['Hostel fees','/hostel',BedDouble],['Administrators','/admins',UserRound],
 ];
 export default function Layout({ user, logout, children, preview = false }) {
   const [open,setOpen] = useState(false);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, money } from './api';
-import { Alert, Field, FormActions, Table, useRecords } from './ui';
+import { Spinner, Alert, Field, FormActions, Table, useRecords } from './ui';
 import CourseCard from './components/CourseCard';
 
 function useEditor(resource) {
@@ -65,7 +65,7 @@ export function Courses() {
       <div className="admin-course-grid">{filtered.slice((current-1)*12,current*12).map(course=><CourseCard key={course.id} course={course} onEdit={()=>edit(course)} onDelete={()=>editor.remove(course)}/>)}</div>
       {!filtered.length && <p className="panel empty">{search?'No courses match your search.':'No courses yet. Add your first course.'}</p>}
       {pages>1 && <div className="pagination"><button disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><span>{current} / {pages}</span><button disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button></div>}
-    </> : !editor.records.error && <p role="status">Loading courses…</p>}
+    </> : !editor.records.error && <Spinner/>}
   </>;
 }
 export function Students() {
@@ -90,9 +90,9 @@ export function Students() {
       <Field label="Status" name="status" errors={editor.errors}><select name="status" defaultValue={editor.editing.status}><option>active</option><option>inactive</option></select></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
     <label className="student-list-filter"><input type="checkbox" checked={unenrolledOnly} disabled={!enrollments.data} onChange={event=>setUnenrolledOnly(event.target.checked)}/> Show only students without an active enrollment</label>
-    {visibleStudents ? <Table columns={['Student','Contact','Enrollments','Status','Actions']} rows={visibleStudents} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row.enrollments_count}</td><td>{row.status}</td><td><div className="row-actions">{row.status==='active'&&<Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>View courses</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <p role="status">Loading students…</p>}
+    {visibleStudents ? <Table columns={['Student','Contact','Enrollments','Status','Actions']} rows={visibleStudents} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row.enrollments_count}</td><td>{row.status}</td><td><div className="row-actions">{row.status==='active'&&<Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>View courses</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && <Spinner/>}
     {viewingStudent && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedStudent?.full_name || 'Student'} · courses</h2><p>Current and past course enrollments.</p></div><button onClick={()=>setViewingStudent(null)}>Close</button></div>
-      <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Course','Reference','Mode','Start date','Status']} rows={studentEnrollments} empty="This student has no course enrollments." render={row=><tr key={row.id}><td><strong>{row.course.name}</strong></td><td>{row.reference}</td><td>{row.mode}</td><td>{row.start_date || '—'}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <p role="status">Loading enrollment records…</p>}
+      <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Course','Reference','Mode','Start date','Status']} rows={studentEnrollments} empty="This student has no course enrollments." render={row=><tr key={row.id}><td><strong>{row.course.name}</strong></td><td>{row.reference}</td><td>{row.mode}</td><td>{row.start_date || '—'}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td></tr>}/> : !enrollments.error && <Spinner/>}
     </section>}
   </>;
 }
@@ -146,6 +146,6 @@ export function Enrollments(){
       </>}
       <Field label="Notes (optional)" name="notes" className="full-width" errors={editor.errors}><textarea name="notes" rows="3" defaultValue={editor.editing.notes || ''}/></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {editor.records.data?<Table columns={['Student / reference','Course','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td>{row.mode}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<p role="status">Loading enrollments…</p>}
+    {editor.records.data?<Table columns={['Student / reference','Course','Mode','Status','Actions']} rows={editor.records.data} render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td>{row.mode}</td><td><span className={'badge '+(row.status==='enrolled'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<Spinner/>}
   </>;
 }

@@ -173,3 +173,22 @@ The command uses the backend `.env` and PHP 8.4 configuration and keeps the same
 Database changes must be committed as Laravel migrations. Deployments never run `migrate:fresh`, rollback, seeders, or SQL imports. Review schema changes and back up live data before deploying destructive migrations. Do not import `schema.sql` when using migrations. The `2026_12_12_000001_reconcile_public_courses` data migration inserts missing catalog courses and hostel rates, matching courses by slug or case-insensitive trimmed name. It preserves existing course details, active status and prices, and its rollback retains catalog records. The `2026_12_12_000002_provision_default_admin` migration is intentionally empty; create administrators with the existing Artisan command.
 
 Manual deployment remains available through cPanel > Git Version Control > Manage > Pull or Deploy > Update from Remote > Deploy HEAD Commit. Check `/up`, `/api/health`, `/api/courses`, and `/admin/` afterward. The public website's server-only API URL is `https://api.alnasrenglishacademy.com/api`; configure and deploy that website separately.
+
+### Client review demo data
+
+Run from `backend` after deployment:
+
+```sh
+php artisan migrate --force
+php artisan alnasr:demo
+```
+
+Creates 21 fictional students: seven without enrollments, seven enrolled, seven completed and ready for certificates, plus two demo courses and 14 bills. Payments are included if an active admin exists. Contacts use dummy phone numbers and example.test emails. Rerunning adds no duplicates.
+
+Remove demo students and their enrollments, bills, payments, generated certificates and demo courses with one command:
+
+```sh
+php artisan alnasr:demo --remove
+```
+
+Existing records are preserved. Cleanup refuses if a non-demo student uses a demo course. Demo courses appear in the public catalog until removed.
