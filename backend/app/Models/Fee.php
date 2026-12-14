@@ -14,6 +14,12 @@ class Fee extends Model
         $gross = array_sum(array_map(fn ($key) => Money::cents($this->$key), ['tuition_amount','admission_amount','food_amount','rent_amount']));
         return Money::decimal($gross - Money::cents($this->discount));
     }
-    public function getPaidAttribute(): string { return Money::decimal($this->payments->sum(fn ($p) => Money::cents($p->amount))); }
+    public function getPaidAttribute(): string
+    {
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments->whereNull('voided_at')
+            : $this->payments()->whereNull('voided_at')->get();
+        return Money::decimal($payments->sum(fn ($payment) => Money::cents($payment->amount)));
+    }
     public function getRemainingAttribute(): string { return Money::decimal(Money::cents($this->total_amount) - Money::cents($this->paid)); }
 }

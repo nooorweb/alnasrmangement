@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\Fee;
 use App\Models\HostelSetting;
+use App\Models\Payment;
 use App\Services\BillingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,11 @@ class FinanceController
             'request_key' => 'required|uuid',
         ]);
         return response()->json($billing->pay($fee,$data,$request->user()),201);
+    }
+    public function voidPayment(Request $request, Payment $payment, BillingService $billing)
+    {
+        $data = $request->validate(['void_reason' => 'required|string|min:3|max:500']);
+        return $billing->void($payment, $data['void_reason']);
     }
     public function hostel(Request $request)
     {

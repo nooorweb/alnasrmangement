@@ -28,6 +28,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::get('/enrollments',[EnrollmentController::class,'index']);
     Route::post('/enrollments',[EnrollmentController::class,'store']);
     Route::put('/enrollments/{enrollment}',[EnrollmentController::class,'update']);
+    Route::put('/enrollments/{enrollment}/agreed-fees',[EnrollmentController::class,'updateAgreedFees']);
     Route::delete('/enrollments/{enrollment}',[EnrollmentController::class,'destroy']);
     Route::get('/certificates/enrollments',[CertificateController::class,'enrollments']);
     Route::get('/certificates',[CertificateController::class,'index']);
@@ -36,5 +37,6 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::post('/fees',[FinanceController::class,'store']);
     Route::put('/fees/{fee}',[FinanceController::class,'update']);
     Route::post('/fees/{fee}/payments',[FinanceController::class,'pay']);
+    Route::post('/payments/{payment}/void',[FinanceController::class,'voidPayment']);
     Route::match(['get','put'],'/hostel',[FinanceController::class,'hostel']);
 });
