@@ -176,16 +176,16 @@ Manual deployment remains available through cPanel > Git Version Control > Manag
 
 ### Client review demo data
 
-Run from `backend` after deployment:
+For local or staging review, run from `backend`:
 
 ```sh
 php artisan migrate --force
 php artisan alnasr:demo
 ```
 
-Creates 21 fictional students: seven without enrollments, seven enrolled, seven completed and ready for certificates, plus two demo courses and 14 bills. Payments are included if an active admin exists. Contacts use dummy phone numbers and example.test emails. Rerunning adds no duplicates.
+Creates 21 fictional students: seven without enrollments, seven enrolled, seven completed and ready for certificates, plus two demo courses and 14 bills. Payments are included if an active admin exists. Contacts use dummy phone numbers and example.test emails. Rerunning adds no duplicates. Demo creation is disabled when `APP_ENV=production`.
 
-Remove demo students and their enrollments, bills, payments, generated certificates and demo courses with one command:
+After taking a database backup, remove demo students and their enrollments, bills, payments, generated certificates and demo courses with one command (also available in production):
 
 ```sh
 php artisan alnasr:demo --remove
