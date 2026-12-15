@@ -40,4 +40,19 @@ class AdminDemoTest extends TestCase {
   $this->assertDatabaseHas('students',['id'=>$student->id]);
   $this->artisan('alnasr:demo --remove')->assertExitCode(0);
  }
+ public function test_production_blocks_demo_creation_but_allows_cleanup(): void {
+  $student = Student::create(['full_name'=>'Existing student','phone'=>'03001234567']);
+  $course = Course::create(['name'=>'Existing course','slug'=>'existing','description'=>'Existing','fee'=>1000]);
+  $courseCount = Course::count();
+  $this->artisan('alnasr:demo')->assertExitCode(0);
+  $this->app->instance('env','production');
+  $this->artisan('alnasr:demo')->expectsOutput('Demo creation is disabled in production. Use --remove to clean up existing demo data.')->assertExitCode(1);
+  $this->assertDatabaseCount('students',22);
+  $this->artisan('alnasr:demo --remove')->assertExitCode(0);
+  $this->assertDatabaseCount('students',1);
+  $this->assertDatabaseCount('courses',$courseCount);
+  $this->assertDatabaseHas('students',['id'=>$student->id]);
+  $this->assertDatabaseHas('courses',['id'=>$course->id]);
+  $this->artisan('alnasr:demo --remove')->assertExitCode(0);
+ }
 }

@@ -19,6 +19,10 @@ Artisan::command('alnasr:admin {--email=} {--name=}', function () {
 })->purpose('Create an administrator locally. No public signup is available.');
 
 Artisan::command('alnasr:demo {--remove}', function () {
+ if (app()->environment('production') && !$this->option('remove')) {
+  $this->error('Demo creation is disabled in production. Use --remove to clean up existing demo data.');
+  return 1;
+ }
  $message = \Illuminate\Support\Facades\DB::transaction(function () {
   $db = \Illuminate\Support\Facades\DB::class;
   $dataset = $db::table('demo_datasets')->where('name','client-review')->lockForUpdate()->first();
