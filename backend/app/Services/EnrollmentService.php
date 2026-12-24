@@ -87,7 +87,15 @@ class EnrollmentService
                     default => 'package',
                 };
                 $billing = app(BillingService::class);
-                $fee = $billing->create(['enrollment_id' => $enrollment->id, 'billing_period' => $period, 'discount' => $bill['discount']]);
+                $enrollmentDiscountCents = Money::cents($enrollment->course_discount) + Money::cents($enrollment->hostel_discount);
+                $totalDiscount = Money::decimal(Money::cents($bill['discount']) + $enrollmentDiscountCents);
+                $discountNote = $enrollmentDiscountCents > 0 ? 'Enrollment discount' : null;
+                $fee = $billing->create([
+                    'enrollment_id' => $enrollment->id,
+                    'billing_period' => $period,
+                    'discount' => $totalDiscount,
+                    'discount_note' => $discountNote,
+                ]);
                 if (Money::cents($bill['amount']) > 0) {
                     $billing->pay($fee, [
                         'amount' => $bill['amount'], 'method' => $bill['method'],
