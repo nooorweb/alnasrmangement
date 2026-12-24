@@ -3,10 +3,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Certificate;
 use App\Models\Enrollment;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
+use BaconQrCode\Common\ErrorCorrectionLevel;
+use BaconQrCode\Encoder\Encoder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -66,7 +64,6 @@ class CertificateController
     public function store(Request $request)
     {
         $data = $request->validate(['enrollment_id' => 'required|integer|exists:enrollments,id']);
-        abort_unless(class_exists(\XMLWriter::class), 503, 'Certificate QR generation is unavailable on this server (missing PHP XMLWriter extension).');
         [$certificate, $created] = DB::transaction(function () use ($data) {
             $enrollment = Enrollment::with(['student', 'course'])->lockForUpdate()->findOrFail($data['enrollment_id']);
             abort_unless($enrollment->status === 'completed', 422, 'Certificates can only be issued for completed enrollments.');
@@ -135,15 +132,33 @@ class CertificateController
     {
         $baseUrl = rtrim(config('app.website_url') ?: 'https://alnasrenglishacademy.com', '/');
         $url = $baseUrl.'/verify/'.rawurlencode($certificate->certificate_number);
-        abort_unless(class_exists(\XMLWriter::class), 503, 'Certificate QR generation is unavailable on this server (missing PHP XMLWriter extension).');
-        $writer = new Writer(new ImageRenderer(new RendererStyle(320), new SvgImageBackEnd()));
         return array_merge($certificate->snapshot ?? [], [
             'id' => $certificate->id,
             'certificate_number' => $certificate->certificate_number,
             'issued_date' => $certificate->issued_at->format('Y-m-d'),
             'verification_url' => $url,
-            'qr_image' => 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($url)),
+            'qr_image' => 'data:image/svg+xml;base64,'.base64_encode($this->qrSvg($url)),
             'status' => 'generated',
         ]);
+    }
+
+    private function qrSvg(string $content): string
+    {
+        $matrix = Encoder::encode($content, ErrorCorrectionLevel::L())->getMatrix();
+        $size = $matrix->getWidth();
+        $margin = 2;
+        $viewSize = $size + ($margin * 2);
+        $path = '';
+        for ($y = 0; $y < $size; $y++) {
+            for ($x = 0; $x < $size; $x++) {
+                if ($matrix->get($x, $y) === 1) {
+                    $px = $x + $margin;
+                    $py = $y + $margin;
+                    $path .= "M{$px},{$py}h1v1h-1z";
+                }
+            }
+        }
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 '.$viewSize.' '.$viewSize.'" shape-rendering="crispEdges"><rect width="'.$viewSize.'" height="'.$viewSize.'" fill="#fff"/><path d="'.$path.'" fill="#000"/></svg>';
     }
 }
