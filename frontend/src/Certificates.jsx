@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api';
+import { CERTIFICATE_TEMPLATE_URL, certificateDate } from './certificates';
 import { Spinner, Alert, Table, useRecords } from './ui';
 import CertificatePreview from './components/CertificatePreview';
 
@@ -47,6 +48,89 @@ function Pagination({ page, lastPage, onChange }) {
   </div>;
 }
 
+function loadCanvasImage(src, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const timer = setTimeout(() => reject(new Error('Image timed out while loading.')), timeoutMs);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); reject(new Error('Image failed to load.')); };
+    img.src = src;
+  });
+}
+
+async function downloadCertificateImage(certificate) {
+  const w = 1696;
+  const h = 2402;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const template = await loadCanvasImage(CERTIFICATE_TEMPLATE_URL);
+  ctx.drawImage(template, 0, 0, w, h);
+
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const drawCentered = (text, leftPct, widthPct, bottomPct, font) => {
+    if (!text) return;
+    ctx.font = font;
+    const x = w * (leftPct + widthPct / 2);
+    const y = h * (1 - bottomPct);
+    ctx.fillText(String(text), x, y, w * widthPct);
+  };
+
+  drawCentered(certificate.certificate_number, 0.477, 0.32, 0.692, `700 ${Math.round(w * 0.0145)}px sans-serif`);
+  drawCentered(certificate.enrollment_reference, 0.477, 0.32, 0.644, `700 ${Math.round(w * 0.0145)}px sans-serif`);
+  drawCentered(certificateDate(certificate.issued_date), 0.402, 0.128, 0.171, `700 ${Math.round(w * 0.0145)}px sans-serif`);
+  drawCentered(certificate.student_name, 0.27, 0.294, 0.523, `600 ${Math.round(w * 0.0195)}px sans-serif`);
+  drawCentered(certificate.father_name, 0.657, 0.315, 0.523, `600 ${Math.round(w * 0.0195)}px sans-serif`);
+  drawCentered(certificate.course_title, 0.292, 0.68, 0.436, `700 ${Math.round(w * 0.0205)}px sans-serif`);
+
+  const details = [
+    certificate.course_duration ? `Duration: ${certificate.course_duration}` : null,
+    certificate.mode ? `Mode: ${certificate.mode}` : null,
+    certificate.start_date ? `Started: ${certificateDate(certificate.start_date)}` : null,
+    certificate.student_phone ? `${certificate.student_phone}${certificate.student_city ? ` · ${certificate.student_city}` : ''}` : (certificate.student_city || null),
+    certificate.student_email || null,
+  ].filter(Boolean);
+  if (details.length) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const fontSize = Math.round(w * 0.013);
+    ctx.font = `400 ${fontSize}px sans-serif`;
+    const startX = w * 0.29;
+    const maxX = w * 0.96;
+    let x = startX;
+    let y = h * 0.76;
+    const gap = fontSize;
+    for (const part of details) {
+      const tw = ctx.measureText(part).width;
+      if (x > startX && x + tw > maxX) { x = startX; y += fontSize * 1.4; }
+      ctx.fillText(part, x, y);
+      x += tw + gap;
+    }
+  }
+
+  if (certificate.qr_image) {
+    const qr = await loadCanvasImage(certificate.qr_image);
+    const qSize = w * 0.1015;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(w * 0.0943, h * 0.833, qSize, qSize);
+    ctx.drawImage(qr, w * 0.0943, h * 0.833, qSize, qSize);
+  }
+
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Could not generate download file.');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${certificate.certificate_number || 'certificate'}.png`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export default function Certificates() {
   const [activeTab, setActiveTab] = useState('generate');
   const courses = useRecords('courses');
@@ -63,6 +147,7 @@ export default function Certificates() {
   const [loadingIssued, setLoadingIssued] = useState(true);
   const [pageError, setPageError] = useState('');
   const [printError, setPrintError] = useState('');
+  const [downloading, setDownloading] = useState(false);
   const [generatingId, setGeneratingId] = useState(null);
   const [preview, setPreview] = useState(null);
   const [reload, setReload] = useState(0);
@@ -134,6 +219,19 @@ export default function Certificates() {
     }
   }
 
+  async function downloadCertificate() {
+    if (!preview) return;
+    setPrintError('');
+    setDownloading(true);
+    try {
+      await downloadCertificateImage(preview);
+    } catch {
+      setPrintError('Could not download the certificate image. Check your connection and try again.');
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   async function printCertificate() {
     setPrintError('');
     try {
@@ -190,7 +288,7 @@ export default function Certificates() {
       <div className="certificate-modal-header no-print"><h2 id="certificate-preview-title">Certificate preview</h2><button type="button" onClick={() => { setPrintError(''); setPreview(null); }}>Close</button></div>
       {printError && <div className="certificate-modal-alert no-print"><Alert error={printError}/></div>}
       <CertificatePreview certificate={preview}/>
-      <div className="certificate-modal-actions no-print"><button type="button" onClick={() => { setPrintError(''); setPreview(null); }}>Close</button><button className="primary" type="button" onClick={printCertificate}>Print / save PDF</button></div>
+      <div className="certificate-modal-actions no-print"><button type="button" onClick={() => { setPrintError(''); setPreview(null); }}>Close</button><button type="button" disabled={downloading} onClick={downloadCertificate}>{downloading ? 'Downloading…' : 'Download PNG'}</button><button className="primary" type="button" onClick={printCertificate}>Print / save PDF</button></div>
     </div>}
   </div>;
 }
