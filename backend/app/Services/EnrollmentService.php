@@ -15,7 +15,10 @@ class EnrollmentService
     {
         return DB::transaction(function () use ($data,$admin,$enrollment,$receivedBy) {
             $course = Course::lockForUpdate()->findOrFail($data['course_id']);
-            if ($enrollment) $enrollment = Enrollment::lockForUpdate()->findOrFail($enrollment->id);
+            if ($enrollment) {
+                $enrollment = Enrollment::lockForUpdate()->findOrFail($enrollment->id);
+                $hasCertificate = $enrollment->certificates()->exists();
+            }
             $bill = $data['initial_bill'] ?? null;
             $reference = null;
             if ($bill !== null) {
@@ -26,6 +29,10 @@ class EnrollmentService
                 if (!$enrollment && Enrollment::where('reference', $reference)->exists()) throw ValidationException::withMessages(['initial_bill' => 'This enrollment was already saved. Check Fees for its bill.']);
             }
             $status = $admin ? ($data['status'] ?? 'pending') : 'pending';
+            if ($enrollment && $hasCertificate) {
+                if ($status !== 'completed') throw ValidationException::withMessages(['status' => 'This enrollment has an issued certificate and must remain completed.']);
+                if ($enrollment->course_id !== $course->id) throw ValidationException::withMessages(['course_id' => 'This enrollment has an issued certificate and cannot be moved to another course.']);
+            }
             $existingCourse = $enrollment && $enrollment->course_id === $course->id;
             if (!$course->is_active && (!$admin || !$existingCourse || ($status === 'enrolled' && $enrollment->status !== 'enrolled'))) throw ValidationException::withMessages(['course_id' => 'This course is not accepting applications.']);
             if ($course->mode !== 'both' && $course->mode !== $data['mode'] && !($admin && $existingCourse && $enrollment->mode === $data['mode'])) throw ValidationException::withMessages(['mode' => 'Select a delivery mode offered by this course.']);
@@ -35,6 +42,7 @@ class EnrollmentService
             if ($enrollment) {
                 $student = $enrollment->student;
                 if ($admin && isset($data['student_id']) && (int) $data['student_id'] !== $student->id) {
+                    if ($hasCertificate) throw ValidationException::withMessages(['student_id' => 'This enrollment has an issued certificate and cannot be reassigned.']);
                     if ($enrollment->fees()->exists()) throw ValidationException::withMessages(['student_id' => 'A billed enrollment cannot be reassigned.']);
                     $student = Student::findOrFail($data['student_id']);
                 }

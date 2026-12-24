@@ -42,7 +42,8 @@ class CertificateTest extends TestCase
 
         $this->getJson('/api/admin/certificates/enrollments?search=Test&course_id='.$completed->course_id.'&student_id='.$completed->student_id.'&per_page=1')
             ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.reference', $completed->reference)
-            ->assertJsonPath('data.0.student.full_name', 'Test Student')->assertJsonPath('data.0.course.name', 'English Course');
+            ->assertJsonPath('data.0.student.full_name', 'Test Student')->assertJsonPath('data.0.course.name', 'English Course')
+            ->assertJsonPath('data.0.has_certificate', false);
         $this->getJson('/api/admin/certificates/enrollments?search=Pending')->assertOk()->assertJsonPath('total', 0);
     }
 
@@ -98,11 +99,14 @@ class CertificateTest extends TestCase
             ->assertJsonPath('certificate.course_title', 'English Course')
             ->assertJsonMissingPath('certificate.student_phone')
             ->assertJsonMissingPath('certificate.student_email');
+        $this->getJson('/api/certificates/verify/'.strtolower($certificate->certificate_number))
+            ->assertOk()->assertJsonPath('valid', true)->assertJsonPath('status', 'verified')
+            ->assertJsonPath('certificate.certificate_number', $certificate->certificate_number);
         $this->getJson('/api/certificates/verify/AN-CERT-20261212-MISSING1')
             ->assertNotFound()->assertJsonPath('valid', false)->assertJsonPath('status', 'not_found');
     }
 
-    public function test_pending_enrollment_cannot_receive_a_certificate_and_issued_enrollment_cannot_be_deleted(): void
+    public function test_pending_enrollment_cannot_receive_a_certificate_and_issued_enrollment_is_protected(): void
     {
         $enrollment = $this->enrollment('pending');
         $this->signIn();
@@ -110,6 +114,26 @@ class CertificateTest extends TestCase
 
         $enrollment->update(['status' => 'completed']);
         $this->postJson('/api/admin/certificates', ['enrollment_id' => $enrollment->id])->assertCreated();
+        $this->getJson('/api/admin/certificates/enrollments?search='.$enrollment->reference)
+            ->assertOk()->assertJsonPath('data.0.has_certificate', true);
         $this->deleteJson('/api/admin/enrollments/'.$enrollment->id)->assertConflict();
+        $this->putJson('/api/admin/enrollments/'.$enrollment->id, [
+            'course_id' => $enrollment->course_id,
+            'student_id' => $enrollment->student_id,
+            'full_name' => $enrollment->student->full_name,
+            'phone' => $enrollment->student->phone,
+            'mode' => $enrollment->mode,
+            'status' => 'cancelled',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['status']);
+
+        $otherCourse = Course::create(['name' => 'Other Course', 'slug' => Str::lower(Str::random(12)), 'description' => 'Desc', 'duration' => '4 weeks']);
+        $this->putJson('/api/admin/enrollments/'.$enrollment->id, [
+            'course_id' => $otherCourse->id,
+            'student_id' => $enrollment->student_id,
+            'full_name' => $enrollment->student->full_name,
+            'phone' => $enrollment->student->phone,
+            'mode' => $enrollment->mode,
+            'status' => 'completed',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['course_id']);
     }
 }

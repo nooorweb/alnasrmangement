@@ -23,8 +23,8 @@ export default function CertificatePreview({ certificate }) {
       <span>{certificate.student_phone || null}{certificate.student_city ? ` · ${certificate.student_city}` : ''}</span>
       {certificate.student_email && <span>{certificate.student_email}</span>}
     </div>
-    {certificate.verification_url && <a className="certificate-qr" href={certificate.verification_url} target="_blank" rel="noopener noreferrer" aria-label="Open certificate verification page">
+    {certificate.verification_url && certificate.qr_image ? <a className="certificate-qr" href={certificate.verification_url} target="_blank" rel="noopener noreferrer" aria-label="Open certificate verification page">
       <img src={certificate.qr_image} alt="Scan to verify this certificate"/>
-    </a>}
+    </a> : <p className="certificate-qr-missing" role="alert">Verification QR unavailable</p>}
   </article>;
 }

@@ -22,7 +22,7 @@ class CertificateController
             'per_page' => 'nullable|integer|min:1|max:50',
         ]);
 
-        $query = Enrollment::with(['student', 'course'])->where('status', 'completed');
+        $query = Enrollment::with(['student', 'course'])->withExists('certificates as has_certificate')->where('status', 'completed');
         if (!empty($filters['course_id'])) $query->where('course_id', $filters['course_id']);
         if (!empty($filters['student_id'])) $query->where('student_id', $filters['student_id']);
         if (!empty($filters['search'])) {
@@ -66,6 +66,7 @@ class CertificateController
     public function store(Request $request)
     {
         $data = $request->validate(['enrollment_id' => 'required|integer|exists:enrollments,id']);
+        abort_unless(class_exists(\XMLWriter::class), 503, 'Certificate QR generation is unavailable on this server (missing PHP XMLWriter extension).');
         [$certificate, $created] = DB::transaction(function () use ($data) {
             $enrollment = Enrollment::with(['student', 'course'])->lockForUpdate()->findOrFail($data['enrollment_id']);
             abort_unless($enrollment->status === 'completed', 422, 'Certificates can only be issued for completed enrollments.');
@@ -103,7 +104,8 @@ class CertificateController
 
     public function verify(string $certificateNumber)
     {
-        $certificate = Certificate::where('certificate_number', $certificateNumber)->first();
+        $normalized = strtoupper(trim($certificateNumber));
+        $certificate = Certificate::where('certificate_number', $normalized)->first();
         if (!$certificate) {
             return response()->json([
                 'valid' => false,
@@ -131,7 +133,9 @@ class CertificateController
 
     private function present(Certificate $certificate): array
     {
-        $url = rtrim(config('app.website_url'), '/').'/verify/'.rawurlencode($certificate->certificate_number);
+        $baseUrl = rtrim(config('app.website_url') ?: 'https://alnasrenglishacademy.com', '/');
+        $url = $baseUrl.'/verify/'.rawurlencode($certificate->certificate_number);
+        abort_unless(class_exists(\XMLWriter::class), 503, 'Certificate QR generation is unavailable on this server (missing PHP XMLWriter extension).');
         $writer = new Writer(new ImageRenderer(new RendererStyle(320), new SvgImageBackEnd()));
         return array_merge($certificate->snapshot ?? [], [
             'id' => $certificate->id,

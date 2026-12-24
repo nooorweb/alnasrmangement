@@ -1,6 +1,6 @@
 .certificate-template-document{position:relative;flex:none;container-type:inline-size;overflow:hidden;aspect-ratio:1696/2402;padding:0;background:white;color:#000}
 .certificate-template-art{display:block;width:100%;height:auto}
-.certificate-template-number,.certificate-template-enrollment,.certificate-template-issue-date,.certificate-template-recipient>*{position:absolute;overflow:hidden;white-space:nowrap;text-align:center;line-height:1.1;margin:0;font-size:1.45cqw;color:#000}
+.certificate-template-number,.certificate-template-enrollment,.certificate-template-issue-date,.certificate-template-recipient>*{position:absolute;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;line-height:1.1;margin:0;font-size:1.45cqw;color:#000}
 .certificate-template-number,.certificate-template-enrollment{left:47.7%;width:32%}
 .certificate-template-number{bottom:69.2%}
 .certificate-template-enrollment{bottom:64.4%}
@@ -13,6 +13,8 @@
 .certificate-template-details span:empty{display:none}
 .certificate-qr{position:absolute;left:9.43%;top:83.3%;width:10.15%;aspect-ratio:1;background:white}
 .certificate-qr img{display:block;width:100%;height:100%}
+.certificate-qr-missing{position:absolute;left:8.5%;top:83.5%;width:12%;margin:0;padding:4px;background:#fff;color:#a32d2d;font-size:1cqw;text-align:center;border:1px solid #a32d2d}
+.certificate-modal-alert{max-width:1000px;width:100%;margin:0 auto}
 .certificate-template-error{position:absolute;inset:auto 5% 2%;margin:0;padding:5px;background:#fff;color:#a32d2d;font-size:10px;text-align:center}
 .certificate-tabs{display:flex;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--border)}
 .certificate-tabs [role=tab]{flex:1;max-width:240px;min-width:0;border:0;border-radius:8px 8px 0 0;border-bottom:3px solid transparent;background:transparent;color:var(--navy);padding:12px 16px}
@@ -28,8 +30,12 @@
 @media(max-width:800px){.certificate-filter-grid{grid-template-columns:minmax(0,1fr)}}
 @page certificate {size:A4 portrait;margin:8mm}
 @media print{
-  body.printing-certificate{page:certificate}
-  body.printing-certificate .certificate-screen>:not(.certificate-preview-dialog){display:none}
-  body.printing-certificate .certificate-template-document{position:relative;inset:auto;width:100%;height:auto;aspect-ratio:1696/2402;max-width:194mm;margin:auto;padding:0;box-shadow:none}
+  body.printing-certificate{page:certificate;margin:0;padding:0;background:#fff}
+  body.printing-certificate .sidebar,body.printing-certificate .sidebar-shade,body.printing-certificate .skip-link,body.printing-certificate .topbar,body.printing-certificate .app-footer{display:none !important}
+  body.printing-certificate .app-shell,body.printing-certificate .workspace,body.printing-certificate #main{display:block !important;margin:0 !important;padding:0 !important;min-height:0 !important;background:#fff !important}
+  body.printing-certificate .certificate-screen>:not(.certificate-preview-dialog){display:none !important}
+  body.printing-certificate .certificate-preview-dialog{position:static !important;inset:auto !important;display:block !important;overflow:visible !important;padding:0 !important;background:none !important}
+  body.printing-certificate .certificate-preview-dialog .no-print{display:none !important}
+  body.printing-certificate .certificate-template-document{position:relative !important;inset:auto !important;width:100% !important;height:auto !important;aspect-ratio:1696/2402 !important;max-width:194mm !important;margin:0 auto !important;padding:0 !important;box-shadow:none !important;break-inside:avoid}
   .certificate-template-art{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
