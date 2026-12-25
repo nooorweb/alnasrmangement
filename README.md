@@ -74,7 +74,7 @@ The seed includes daily local classes, full-day local classes, hostel English st
 - Unprovided schedules, start dates and seat limits remain blank and display as unannounced.
 - Kids English shows the published first-phase fee. Later phases require an explicitly entered confirmed amount.
 - Pending applications do not reserve seats. Approval checks the course's available capacity.
-- Records with linked financial history cannot be deleted; deactivate the course/student or cancel the enrollment instead.
+- Records with linked financial history cannot be deleted; deactivate the course or cancel the enrollment instead.
 - Course images accept JPEG, PNG and WebP, up to 2 MB and 6000 × 6000 pixels.
 
 Use Courses to edit details and active status. Website course pages, fee displays and admission choices read the live API. Reload a page to see an admin change. No hardcoded price fallback is used if the API is unavailable.
@@ -91,7 +91,7 @@ Approve an enrollment before creating a bill.
 - The first bill includes the course's admission charge; subsequent bills do not repeat it.
 - Hostel bills show class tuition, food and rent separately. Initial monthly amounts are Rs. 5,000, Rs. 15,000 and Rs. 3,000.
 - Hostel settings update food/rent and the hostel course's shared tuition/admission prices.
-- Enrollment has separate fixed course and hostel discounts per bill. Course discount reduces tuition; hostel discount reduces food plus rent. Rates are saved when enrollment is confirmed. Discounts carry into new bills, including bills created later in Fees. Editing enrollment discounts affects future bills only; existing bills and receipts retain their amounts. Fees also allows an additional one-off bill discount. Partial payments reduce the remaining balance; overpayments are rejected.
+- Enrollment has separate fixed course and hostel discounts per bill. Course discount reduces tuition; hostel discount reduces food plus rent. Rates are saved when enrollment is confirmed. New bills, including the first bill at enrollment, apply those discounts automatically and show the remaining balance in Fees. Editing enrollment discounts affects future bills only; existing bills and receipts retain their amounts. Fees also allows an additional one-off bill discount. Partial payments reduce the remaining balance; overpayments are rejected. Students lists only people who are not enrolled or completed; Enrollments keeps enrolled and completed students.
 - Bills can be edited provided their total stays above amounts already paid.
 - Payments are recorded once using a request key. Issued receipts preserve the amounts and balance at the time of payment.
 - After recording a payment in Fees, choose Print receipt. The print layout includes student and office copies.

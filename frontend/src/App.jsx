@@ -55,8 +55,10 @@ function Dashboard() {
   if (courses.error || students.error || enrollments.error) return <Alert error={courses.error || students.error || enrollments.error}/>;
   if (!courses.data || !students.data || !enrollments.data) return <Spinner/>;
   const pending = enrollments.data.filter(row => row.status === 'pending');
+  const placedIds = new Set(enrollments.data.filter(row => row.status === 'enrolled' || row.status === 'completed').map(row => String(row.student_id)));
+  const waiting = students.data.filter(student => !placedIds.has(String(student.id)));
   return <><div className="page-heading"><div><h1>Academy overview</h1><p>Courses, people and the next admissions to review.</p></div><Link className="button primary" to="/enrollments">Review enrollments</Link></div>
-    <div className="overview"><Link to="/courses"><strong>{courses.data.filter(c=>c.is_active).length}</strong><span>Active courses</span></Link><Link to="/students"><strong>{students.data.length}</strong><span>Student records</span></Link><Link to="/enrollments"><strong>{pending.length}</strong><span>Pending applications</span></Link></div>
+    <div className="overview"><Link to="/courses"><strong>{courses.data.filter(c=>c.is_active).length}</strong><span>Active courses</span></Link><Link to="/students"><strong>{waiting.length}</strong><span>Students waiting to enroll</span></Link><Link to="/enrollments"><strong>{pending.length}</strong><span>Pending applications</span></Link></div>
     <section className="panel"><h2>Admissions awaiting review</h2>{pending.length ? <ul className="review-list">{pending.slice(0,8).map(row=><li key={row.id}><div><strong>{row.student.full_name}</strong><span>{row.course.name} · {row.mode}</span></div><Link to="/enrollments">Review application</Link></li>)}</ul> : <p>No applications are waiting for review.</p>}</section>
     <section className="academy-note"><h2>Keep course information current.</h2><p>Changes to course information and hostel rates appear on the website on its next load. Existing bills and issued receipts retain their recorded amounts.</p><Link to="/courses">Manage courses →</Link></section></>;
 }
