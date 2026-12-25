@@ -156,8 +156,8 @@ class AcademyTest extends TestCase
         $this->putJson('/api/admin/courses/'.$course['id'],array_replace($data,['name'=>'Edited course','is_active'=>false]))->assertOk();
         $this->getJson('/api/courses/'.$course['slug'])->assertNotFound();
         $this->post('/api/admin/courses/'.$course['id'].'/image',['image'=>UploadedFile::fake()->image('course.jpg',300,200)],['Accept'=>'application/json'])->assertOk()->assertJsonStructure(['image_url']);
-        $student=$this->postJson('/api/admin/students',['full_name'=>'Another Student','phone'=>'03001234567','status'=>'active'])->assertCreated()->json();
-        $this->putJson('/api/admin/students/'.$student['id'],['full_name'=>'Updated Student','phone'=>'03001234567','status'=>'inactive'])->assertOk();
+        $student=$this->postJson('/api/admin/students',['full_name'=>'Another Student','phone'=>'03001234567'])->assertCreated()->json();
+        $this->putJson('/api/admin/students/'.$student['id'],['full_name'=>'Updated Student','phone'=>'03001234567'])->assertOk();
         $this->deleteJson('/api/admin/students/'.$student['id'])->assertOk();
         $this->deleteJson('/api/admin/courses/'.$course['id'])->assertOk();
     }

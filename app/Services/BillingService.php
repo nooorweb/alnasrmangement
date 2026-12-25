@@ -44,13 +44,17 @@ class BillingService
             $tuition = $data['tuition_amount'] ?? $enrollment->tuition_rate ?? $course->fee;
             if ($tuition === null || ($course->billing_basis === 'phase' && $period !== 'phase-1' && !isset($data['tuition_amount']))) throw ValidationException::withMessages(['tuition_amount' => 'Enter the confirmed fee for this phase; later-phase fees are not published.']);
             $hostel = $course->is_hostel ? HostelSetting::where('course_id',$course->id)->firstOrFail() : null;
+            $enrollmentDiscount = Money::cents($enrollment->course_discount ?? '0') + Money::cents($enrollment->hostel_discount ?? '0');
+            $discount = Money::decimal(Money::cents($data['discount'] ?? '0') + $enrollmentDiscount);
+            $note = $data['discount_note'] ?? null;
+            if ($note === null && $enrollmentDiscount > 0) $note = 'Enrollment discount';
             $fee = new Fee([
                 'enrollment_id' => $enrollment->id, 'billing_period' => $period, 'course_name' => $course->name,
                 'tuition_amount' => $tuition, 'admission_amount' => $enrollment->fees()->exists() ? '0' : ($enrollment->admission_rate ?? $course->admission_fee),
                 'food_amount' => $enrollment->food_rate ?? $hostel?->food_fee ?? '0',
                 'rent_amount' => $enrollment->rent_rate ?? $hostel?->rent_fee ?? '0',
-                'discount' => $data['discount'] ?? '0',
-                'discount_note' => $data['discount_note'] ?? null,
+                'discount' => $discount,
+                'discount_note' => $note,
             ]);
             $fee->setRelation('payments',collect());
             $this->checkTotal($fee);
