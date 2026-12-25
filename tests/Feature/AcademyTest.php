@@ -33,7 +33,7 @@ class AcademyTest extends TestCase
     }
     private function application(string $slug = 'hostel-english'): array
     {
-        return ['full_name'=>'Test Student','phone'=>'+92 300 1234567','city'=>'Chakdara','mode'=>'physical','course_id'=>Course::where('slug',$slug)->firstOrFail()->id];
+        return ['full_name'=>'Test Student','phone'=>'+92 300 1234567','city'=>'Chakdara','course_id'=>Course::where('slug',$slug)->firstOrFail()->id];
     }
     private function approved(string $slug = 'hostel-english'): Enrollment
     {
@@ -48,7 +48,7 @@ class AcademyTest extends TestCase
         $course = Course::where('slug', 'ielts-preparation')->firstOrFail();
         $course->update(['fee' => '15000', 'billing_basis' => 'package']);
         $student = Student::create(['full_name' => 'Demo Learner', 'phone' => '03000000001']);
-        $data = ['student_id' => $student->id, 'course_id' => $course->id, 'mode' => 'physical', 'status' => 'enrolled',
+        $data = ['student_id' => $student->id, 'course_id' => $course->id, 'status' => 'enrolled',
             'initial_bill' => ['discount' => '1000', 'amount' => '15000', 'method' => 'cash', 'request_key' => (string) Str::uuid()]];
         $this->postJson('/api/admin/enrollments', $data)->assertUnprocessable();
         $this->assertDatabaseCount('enrollments', 0);
@@ -144,8 +144,6 @@ class AcademyTest extends TestCase
         $this->assertSame('pending',Enrollment::first()->status);
         $this->assertSame(0,Fee::count());
         $this->postJson('/api/enrollments',$this->application()+['status'=>'enrolled'])->assertUnprocessable();
-        $data=$this->application('online-english-2-months');
-        $this->postJson('/api/enrollments',$data)->assertUnprocessable()->assertJsonValidationErrors('mode');
     }
     public function test_course_and_student_crud_and_image_upload(): void
     {
@@ -169,7 +167,7 @@ class AcademyTest extends TestCase
         $this->postJson('/api/enrollments',$data)->assertCreated();
         $this->signIn();
         $rows=Enrollment::all();
-        $body=['student_id'=>$rows[0]->student_id,'course_id'=>$data['course_id'],'mode'=>'physical','status'=>'enrolled'];
+        $body=['student_id'=>$rows[0]->student_id,'course_id'=>$data['course_id'],'status'=>'enrolled'];
         $this->putJson('/api/admin/enrollments/'.$rows[0]->id,$body)->assertOk();
         $body['student_id']=$rows[1]->student_id;
         $this->putJson('/api/admin/enrollments/'.$rows[1]->id,$body)->assertUnprocessable();
@@ -206,7 +204,7 @@ class AcademyTest extends TestCase
         $enrollment = Enrollment::latest('id')->firstOrFail();
         $this->putJson('/api/admin/enrollments/'.$enrollment->id, [
             'student_id' => $enrollment->student_id, 'course_id' => $course->id,
-            'mode' => 'physical', 'status' => 'enrolled',
+            'status' => 'enrolled',
         ])->assertOk()->assertJsonPath('tuition_rate', '6000.00')
             ->assertJsonPath('admission_rate', '12000.00')
             ->assertJsonPath('food_rate', '17000.00')
@@ -301,7 +299,7 @@ class AcademyTest extends TestCase
         $this->postJson('/api/admin/fees',['enrollment_id'=>$enrollment->id,'billing_period'=>'2027-01','discount'=>'0'])->assertCreated();
         $this->deleteJson('/api/admin/enrollments/'.$enrollment->id)->assertConflict();
         $enrollment->course->update(['is_active'=>false]);
-        $this->putJson('/api/admin/enrollments/'.$enrollment->id,['student_id'=>$enrollment->student_id,'course_id'=>$enrollment->course_id,'mode'=>'physical','status'=>'cancelled'])->assertOk();
+        $this->putJson('/api/admin/enrollments/'.$enrollment->id,['student_id'=>$enrollment->student_id,'course_id'=>$enrollment->course_id,'status'=>'cancelled'])->assertOk();
     }
     public function test_hostel_settings_update_the_same_course_price_used_by_the_catalog(): void
     {

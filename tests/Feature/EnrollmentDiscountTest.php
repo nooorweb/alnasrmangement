@@ -16,7 +16,7 @@ class EnrollmentDiscountTest extends TestCase
         foreach (['hostel-english','content-creation-video-shooting-editing','ielts-preparation'] as $i=>$slug) {
             $course=Course::where('slug',$slug)->firstOrFail();
             $student=$this->postJson('/api/admin/students',['full_name'=>'Simulation Student '.$i,'phone'=>'03001234567'])->assertCreated()->json();
-            $data=['student_id'=>$student['id'],'course_id'=>$course->id,'mode'=>'physical','status'=>'enrolled','course_discount'=>'1000','hostel_discount'=>$course->is_hostel?'2000':'0'];
+            $data=['student_id'=>$student['id'],'course_id'=>$course->id,'status'=>'enrolled','course_discount'=>'1000','hostel_discount'=>$course->is_hostel?'2000':'0'];
             $enrollment=$this->postJson('/api/admin/enrollments',$data)->assertCreated()->assertJsonPath('course_discount','1000.00')->assertJsonMissingPath('agreed_tuition')->json();
             $period=$course->billing_basis==='monthly'?'2027-01':'package';
             $discount=$course->is_hostel?'3000.00':'1000.00';
@@ -38,7 +38,7 @@ class EnrollmentDiscountTest extends TestCase
     }
     public function test_invalid_discounts_are_rejected_and_first_bill_is_atomic(): void {
         $course=Course::where('slug','content-creation-video-shooting-editing')->firstOrFail();
-        $data=['full_name'=>'Discount Student','phone'=>'03001234567','course_id'=>$course->id,'mode'=>'physical','status'=>'enrolled'];
+        $data=['full_name'=>'Discount Student','phone'=>'03001234567','course_id'=>$course->id,'status'=>'enrolled'];
         foreach ([['course_discount'=>'10001'],['course_discount'=>'-1'],['course_discount'=>'0.001'],['hostel_discount'=>'1']] as $invalid) $this->postJson('/api/admin/enrollments',$data+$invalid)->assertUnprocessable();
         $this->assertDatabaseCount('students',0);
         $data+=['course_discount'=>'1000','hostel_discount'=>'0','initial_bill'=>['discount'=>'0','amount'=>'9001','method'=>'cash','request_key'=>(string)Str::uuid()]];

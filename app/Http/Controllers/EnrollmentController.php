@@ -23,7 +23,6 @@ class EnrollmentController
             'phone' => ($admin ? 'required_without:student_id' : 'required').'|string|min:7|max:30|regex:/^(?=(?:\D*\d){7,15}\D*$)[+0-9 ()-]+$/',
             'email' => 'nullable|email|max:255', 'father_name' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255', 'address' => 'nullable|string|max:2000',
-            'mode' => ['required',Rule::in(['online','physical'])],
             'preferred_schedule' => 'nullable|string|max:255', 'start_date' => 'nullable|date_format:Y-m-d',
             'notes' => 'nullable|string|max:2000',
             'status' => $admin ? ['required',Rule::in(['pending','enrolled','completed','cancelled'])] : 'prohibited',

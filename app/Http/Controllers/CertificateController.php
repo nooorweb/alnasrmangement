@@ -88,7 +88,7 @@ class CertificateController
                     'course_id' => $enrollment->course_id,
                     'course_title' => $enrollment->course->name,
                     'course_duration' => $enrollment->course->duration,
-                    'mode' => $enrollment->mode,
+                    'mode' => $enrollment->course->mode,
                     'start_date' => $enrollment->start_date?->format('Y-m-d'),
                 ],
             ]);

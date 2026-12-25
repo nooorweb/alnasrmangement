@@ -29,7 +29,6 @@ class CertificateTest extends TestCase
             'reference' => Str::upper(Str::random(12)),
             'student_id' => $student->id,
             'course_id' => $course->id,
-            'mode' => 'physical',
             'status' => $status,
         ]);
     }
@@ -122,7 +121,6 @@ class CertificateTest extends TestCase
             'student_id' => $enrollment->student_id,
             'full_name' => $enrollment->student->full_name,
             'phone' => $enrollment->student->phone,
-            'mode' => $enrollment->mode,
             'status' => 'cancelled',
         ])->assertUnprocessable()->assertJsonValidationErrors(['status']);
 
@@ -132,7 +130,6 @@ class CertificateTest extends TestCase
             'student_id' => $enrollment->student_id,
             'full_name' => $enrollment->student->full_name,
             'phone' => $enrollment->student->phone,
-            'mode' => $enrollment->mode,
             'status' => 'completed',
         ])->assertUnprocessable()->assertJsonValidationErrors(['course_id']);
     }
