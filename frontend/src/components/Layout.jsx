@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { BookOpen, Users, Home, Wallet, BedDouble, UserRound, LogOut, Menu, X, Award } from 'lucide-react';
 
 const navigation = [
-  ['Students','/students',Users],['Dashboard','/dashboard',Home],['Courses','/courses',BookOpen],['Fees','/fees',Wallet],
+  ['Dashboard','/dashboard',Home],['Students','/students',Users],['Courses','/courses',BookOpen],['Fees','/fees',Wallet],
   ['Certificates','/certificates',Award],
   ['Hostel fees','/hostel',BedDouble],['Administrators','/admins',UserRound],
 ];
