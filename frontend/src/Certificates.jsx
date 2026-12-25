@@ -79,12 +79,12 @@ async function downloadCertificateImage(certificate) {
     ctx.fillText(String(text), x, y, w * widthPct);
   };
 
-  drawCentered(certificate.certificate_number, 0.477, 0.32, 0.692, `700 ${Math.round(w * 0.0145)}px sans-serif`);
-  drawCentered(certificate.enrollment_reference, 0.477, 0.32, 0.644, `700 ${Math.round(w * 0.0145)}px sans-serif`);
-  drawCentered(certificateDate(certificate.issued_date), 0.402, 0.128, 0.171, `700 ${Math.round(w * 0.0145)}px sans-serif`);
-  drawCentered(certificate.student_name, 0.27, 0.294, 0.523, `600 ${Math.round(w * 0.0195)}px sans-serif`);
-  drawCentered(certificate.father_name, 0.657, 0.315, 0.523, `600 ${Math.round(w * 0.0195)}px sans-serif`);
-  drawCentered(certificate.course_title, 0.292, 0.68, 0.436, `700 ${Math.round(w * 0.0205)}px sans-serif`);
+  drawCentered(certificate.certificate_number, 0.477, 0.22, 0.696, `700 ${Math.round(w * 0.018)}px sans-serif`);
+  drawCentered(certificate.enrollment_reference, 0.477, 0.22, 0.648, `700 ${Math.round(w * 0.018)}px sans-serif`);
+  drawCentered(certificateDate(certificate.issued_date), 0.402, 0.128, 0.174, `700 ${Math.round(w * 0.019)}px sans-serif`);
+  drawCentered(certificate.student_name, 0.27, 0.294, 0.526, `600 ${Math.round(w * 0.026)}px sans-serif`);
+  drawCentered(certificate.father_name, 0.657, 0.315, 0.526, `600 ${Math.round(w * 0.026)}px sans-serif`);
+  drawCentered(certificate.course_title, 0.292, 0.68, 0.439, `700 ${Math.round(w * 0.0275)}px sans-serif`);
 
   const details = [
     certificate.course_duration ? `Duration: ${certificate.course_duration}` : null,
@@ -96,7 +96,7 @@ async function downloadCertificateImage(certificate) {
   if (details.length) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const fontSize = Math.round(w * 0.013);
+    const fontSize = Math.round(w * 0.0175);
     ctx.font = `400 ${fontSize}px sans-serif`;
     const startX = w * 0.29;
     const maxX = w * 0.96;
@@ -105,7 +105,7 @@ async function downloadCertificateImage(certificate) {
     const gap = fontSize;
     for (const part of details) {
       const tw = ctx.measureText(part).width;
-      if (x > startX && x + tw > maxX) { x = startX; y += fontSize * 1.4; }
+      if (x > startX && x + tw > maxX) { x = startX; y += fontSize * 1.45; }
       ctx.fillText(part, x, y);
       x += tw + gap;
     }
@@ -244,20 +244,8 @@ export default function Certificates() {
     }
   }
 
-  function handleTabKeyDown(event) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const nextTab = event.key === 'Home' ? 'generate' : event.key === 'End' ? 'issued' : activeTab === 'generate' ? 'issued' : 'generate';
-    selectTab(nextTab);
-    event.currentTarget.querySelector(`#certificate-tab-${nextTab}`).focus();
-  }
-
   return <div className="certificate-screen">
-    <div className="page-heading"><div><h1>Certificates</h1><p>Issue and print certificates for completed enrollments. Issued records are saved by the academy.</p></div></div>
-    <div className="certificate-tabs" role="tablist" aria-label="Certificates" onKeyDown={handleTabKeyDown}>
-      <button type="button" role="tab" id="certificate-tab-generate" aria-controls="certificate-panel-generate" aria-selected={activeTab === 'generate'} tabIndex={activeTab === 'generate' ? 0 : -1} onClick={() => selectTab('generate')}>Generate certificate</button>
-      <button type="button" role="tab" id="certificate-tab-issued" aria-controls="certificate-panel-issued" aria-selected={activeTab === 'issued'} tabIndex={activeTab === 'issued' ? 0 : -1} onClick={() => selectTab('issued')}>Issued certificates</button>
-    </div>
+    <div className="page-heading"><div><h1>Certificates</h1><p>Issue and print certificates for completed enrollments. Issued records are saved by the academy.</p></div><select aria-label="Certificate view" value={activeTab} onChange={event => selectTab(event.target.value)}><option value="generate">Generate certificate</option><option value="issued">Issued certificates</option></select></div>
     <Alert error={pageError || courses.error || students.error}/>
     <section className="panel certificate-controls" aria-label={activeTab === 'generate' ? 'Search completed enrollments' : 'Search issued certificates'}>
       <h2>{activeTab === 'generate' ? 'Find completed enrollments' : 'Find issued certificates'}</h2>
@@ -268,21 +256,19 @@ export default function Certificates() {
       </div>
     </section>
 
-    <section className="panel certificate-list-panel" role="tabpanel" id="certificate-panel-generate" aria-labelledby="certificate-tab-generate" tabIndex={0} hidden={activeTab !== 'generate'}>
-      <div className="page-heading"><div><h2>Ready to issue</h2><p>{candidates.total} completed {candidates.total === 1 ? 'enrollment' : 'enrollments'} match these filters. Only enrollments marked <strong>completed</strong> appear here.</p></div><Link className="button" to="/enrollments">Manage enrollments</Link></div>
-      {loadingCandidates ? <Spinner/> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters. Mark a student's enrollment status as completed in Enrollments first." render={row => <tr key={row.id}>
+    {activeTab === 'generate' ? <section className="panel certificate-list-panel">
+      <div className="page-heading"><div><h2>Ready to issue</h2><p>{candidates.total} completed {candidates.total === 1 ? 'enrollment' : 'enrollments'} match these filters. Only enrollments marked <strong>completed</strong> appear here.</p></div><Link className="button" to="/students">Open students</Link></div>
+      {loadingCandidates ? <Spinner/> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters. Mark a student's enrollment status as completed first." render={row => <tr key={row.id}>
         <td><strong>{row.reference}</strong></td><td><strong>{row.student.full_name}</strong><small>{row.student.father_name || 'Father / guardian not recorded'}</small></td><td>{row.student.phone}<small>{row.student.email || '—'}</small></td><td>{row.course.name}</td><td>{row.course.duration || '—'}</td><td>{row.start_date || '—'}</td><td>{row.has_certificate ? <div className="row-actions"><span className="badge active">Issued</span><button type="button" disabled={generatingId !== null} onClick={() => generate(row)}>{generatingId === row.id ? 'Opening…' : 'Preview / print'}</button></div> : <button className="primary" type="button" disabled={generatingId !== null} onClick={() => generate(row)}>{generatingId === row.id ? 'Generating…' : 'Generate certificate'}</button>}</td>
       </tr>}/>}
       <Pagination page={candidates.current_page || candidatePage} lastPage={candidates.last_page || 1} onChange={setCandidatePage}/>
-    </section>
-
-    <section className="panel certificate-list-panel" role="tabpanel" id="certificate-panel-issued" aria-labelledby="certificate-tab-issued" tabIndex={0} hidden={activeTab !== 'issued'}>
+    </section> : <section className="panel certificate-list-panel">
       <div className="page-heading"><div><h2>Issued certificates</h2><p>Certificates are stored with a snapshot of the student, course, and enrollment details at issue time.</p></div></div>
       {loadingIssued ? <Spinner/> : <Table columns={['Certificate no.','Student','Course','Enrollment','Issued','Status','Action']} rows={issued.data} empty="No certificates have been issued for these filters." render={row => <tr key={row.id}>
         <td><strong>{row.certificate_number}</strong></td><td>{row.student_name}</td><td>{row.course_title}</td><td>{row.enrollment_reference}</td><td>{row.issued_date}</td><td><span className="badge active">{row.status}</span></td><td><button type="button" onClick={() => { setPrintError(''); setPreview(row); }}>Preview / print</button></td>
       </tr>}/>}
       <Pagination page={issued.current_page || certificatePage} lastPage={issued.last_page || 1} onChange={setCertificatePage}/>
-    </section>
+    </section>}
 
     {preview && <div className="certificate-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="certificate-preview-title">
       <div className="certificate-modal-header no-print"><h2 id="certificate-preview-title">Certificate preview</h2><button type="button" onClick={() => { setPrintError(''); setPreview(null); }}>Close</button></div>

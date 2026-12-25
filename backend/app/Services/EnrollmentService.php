@@ -35,7 +35,6 @@ class EnrollmentService
             }
             $existingCourse = $enrollment && $enrollment->course_id === $course->id;
             if (!$course->is_active && (!$admin || !$existingCourse || ($status === 'enrolled' && $enrollment->status !== 'enrolled'))) throw ValidationException::withMessages(['course_id' => 'This course is not accepting applications.']);
-            if ($course->mode !== 'both' && $course->mode !== $data['mode'] && !($admin && $existingCourse && $enrollment->mode === $data['mode'])) throw ValidationException::withMessages(['mode' => 'Select a delivery mode offered by this course.']);
             if ($enrollment && $enrollment->fees()->exists() && $enrollment->course_id !== $course->id) throw ValidationException::withMessages(['course_id' => 'A billed enrollment cannot be moved to another course.']);
             $count = $course->enrollments()->where('status','enrolled')->when($enrollment,fn ($q) => $q->where('id','!=',$enrollment->id))->count();
             if ($course->seats !== null && $count >= $course->seats && (!$admin || $status === 'enrolled')) throw ValidationException::withMessages(['course_id' => 'This course has no available seats.']);
@@ -52,7 +51,7 @@ class EnrollmentService
                 $student = Student::create(array_intersect_key($data,array_flip(['full_name','phone','email','father_name','city','address'])));
             }
             $values = [
-                'student_id' => $student->id, 'course_id' => $course->id, 'mode' => $data['mode'],
+                'student_id' => $student->id, 'course_id' => $course->id,
                 'preferred_schedule' => $data['preferred_schedule'] ?? null, 'start_date' => $data['start_date'] ?? null,
                 'notes' => $data['notes'] ?? null, 'status' => $status,
             ];
