@@ -245,7 +245,8 @@ export default function Certificates() {
   }
 
   return <div className="certificate-screen">
-    <div className="page-heading"><div><h1>Certificates</h1><p>Issue and print certificates for completed enrollments. Issued records are saved by the academy.</p></div><select aria-label="Certificate view" value={activeTab} onChange={event => selectTab(event.target.value)}><option value="generate">Generate certificate</option><option value="issued">Issued certificates</option></select></div>
+    <div className="page-heading"><div><h1>Certificates</h1><p>Issue and print certificates for completed enrollments. Issued records are saved by the academy.</p></div></div>
+    <div className="row-actions" style={{marginBottom:'14px'}}><select aria-label="Certificate view" value={activeTab} onChange={event => selectTab(event.target.value)} style={{minWidth:'210px'}}><option value="generate">Generate certificate</option><option value="issued">Issued certificates</option></select></div>
     <Alert error={pageError || courses.error || students.error}/>
     <section className="panel certificate-controls" aria-label={activeTab === 'generate' ? 'Search completed enrollments' : 'Search issued certificates'}>
       <h2>{activeTab === 'generate' ? 'Find completed enrollments' : 'Find issued certificates'}</h2>
