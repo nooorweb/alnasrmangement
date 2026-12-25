@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from './api';
 import { CERTIFICATE_TEMPLATE_URL, certificateDate } from './certificates';
 import { Spinner, Alert, Table, useRecords } from './ui';
@@ -245,26 +244,23 @@ export default function Certificates() {
   }
 
   return <div className="certificate-screen">
-    <div className="page-heading"><div><h1>Certificates</h1><p>Issue and print certificates for completed enrollments. Issued records are saved by the academy.</p></div></div>
+    <div className="page-heading"><h1>Certificates</h1></div>
     <div className="row-actions" style={{marginBottom:'14px'}}><select aria-label="Certificate view" value={activeTab} onChange={event => selectTab(event.target.value)} style={{minWidth:'210px'}}><option value="generate">Generate certificate</option><option value="issued">Issued certificates</option></select></div>
     <Alert error={pageError || courses.error || students.error}/>
     <section className="panel certificate-controls" aria-label={activeTab === 'generate' ? 'Search completed enrollments' : 'Search issued certificates'}>
-      <h2>{activeTab === 'generate' ? 'Find completed enrollments' : 'Find issued certificates'}</h2>
       <div className="certificate-filter-grid">
-        <label className="field"><span>Search students or enrollment number</span><input type="search" value={search} onChange={event => updateFilter(setSearch, event.target.value)} placeholder="Student, phone, course, or enrollment no."/></label>
+        <label className="field"><span>Search</span><input type="search" value={search} onChange={event => updateFilter(setSearch, event.target.value)} placeholder="Student, phone, course, or enrollment no."/></label>
         <label className="field"><span>Course</span><select value={courseId} onChange={event => updateFilter(setCourseId, event.target.value)}><option value="">All courses</option>{courses.data?.map(course => <option value={course.id} key={course.id}>{course.name}</option>)}</select></label>
         <label className="field"><span>Student</span><select value={studentId} onChange={event => updateFilter(setStudentId, event.target.value)}><option value="">All students</option>{students.data?.map(student => <option value={student.id} key={student.id}>{student.full_name} · {student.phone}</option>)}</select></label>
       </div>
     </section>
 
     {activeTab === 'generate' ? <section className="panel certificate-list-panel">
-      <div className="page-heading"><div><h2>Ready to issue</h2><p>{candidates.total} completed {candidates.total === 1 ? 'enrollment' : 'enrollments'} match these filters. Only enrollments marked <strong>completed</strong> appear here.</p></div><Link className="button" to="/students">Open students</Link></div>
-      {loadingCandidates ? <Spinner/> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters. Mark a student's enrollment status as completed first." render={row => <tr key={row.id}>
+      {loadingCandidates ? <Spinner/> : <Table columns={['Enrollment no.','Student','Contact','Course','Duration','Start date','Action']} rows={candidates.data} empty="No completed enrollments match these filters." render={row => <tr key={row.id}>
         <td><strong>{row.reference}</strong></td><td><strong>{row.student.full_name}</strong><small>{row.student.father_name || 'Father / guardian not recorded'}</small></td><td>{row.student.phone}<small>{row.student.email || '—'}</small></td><td>{row.course.name}</td><td>{row.course.duration || '—'}</td><td>{row.start_date || '—'}</td><td>{row.has_certificate ? <div className="row-actions"><span className="badge active">Issued</span><button type="button" disabled={generatingId !== null} onClick={() => generate(row)}>{generatingId === row.id ? 'Opening…' : 'Preview / print'}</button></div> : <button className="primary" type="button" disabled={generatingId !== null} onClick={() => generate(row)}>{generatingId === row.id ? 'Generating…' : 'Generate certificate'}</button>}</td>
       </tr>}/>}
       <Pagination page={candidates.current_page || candidatePage} lastPage={candidates.last_page || 1} onChange={setCandidatePage}/>
     </section> : <section className="panel certificate-list-panel">
-      <div className="page-heading"><div><h2>Issued certificates</h2><p>Certificates are stored with a snapshot of the student, course, and enrollment details at issue time.</p></div></div>
       {loadingIssued ? <Spinner/> : <Table columns={['Certificate no.','Student','Course','Enrollment','Issued','Status','Action']} rows={issued.data} empty="No certificates have been issued for these filters." render={row => <tr key={row.id}>
         <td><strong>{row.certificate_number}</strong></td><td>{row.student_name}</td><td>{row.course_title}</td><td>{row.enrollment_reference}</td><td>{row.issued_date}</td><td><span className="badge active">{row.status}</span></td><td><button type="button" onClick={() => { setPrintError(''); setPreview(row); }}>Preview / print</button></td>
       </tr>}/>}
