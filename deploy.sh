@@ -14,6 +14,9 @@ fi
 }
 if (!extension_loaded("gd")) {
     fwrite(STDERR, "PHP GD is missing; student photos will be stored without resizing until GD is enabled.\n");
+}
+if (extension_loaded("psr")) {
+    fwrite(STDERR, "WARNING: PHP psr extension (PsrExt) is loaded and conflicts with Monolog 3 / Laravel 12 logging. Disable psr in cPanel.\n");
 }'
 if [[ ! -f .env ]]; then
     echo 'Create .env from .env.example with production settings before deployment.' >&2

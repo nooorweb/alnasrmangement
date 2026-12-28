@@ -1,4 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/bash deploy.sh
+    - /bin/bash -o pipefail -c '/bin/bash deploy.sh 2>&1 | tee -a "$HOME/alnasr-deploy.log"'
