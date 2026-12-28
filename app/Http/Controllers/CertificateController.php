@@ -67,6 +67,7 @@ class CertificateController
         [$certificate, $created] = DB::transaction(function () use ($data) {
             $enrollment = Enrollment::with(['student', 'course'])->lockForUpdate()->findOrFail($data['enrollment_id']);
             abort_unless($enrollment->status === 'completed', 422, 'Certificates can only be issued for completed enrollments.');
+            abort_unless(in_array($enrollment->student->gender, ['male', 'female'], true), 422, 'Set the student gender before issuing a certificate.');
 
             $existing = Certificate::where('enrollment_id', $enrollment->id)->first();
             if ($existing) return [$existing, false];
@@ -82,6 +83,8 @@ class CertificateController
                     'student_id' => $enrollment->student_id,
                     'student_name' => $enrollment->student->full_name,
                     'father_name' => $enrollment->student->father_name,
+                    'gender' => $enrollment->student->gender,
+                    'photo_url' => $enrollment->student->photo_url,
                     'student_phone' => $enrollment->student->phone,
                     'student_email' => $enrollment->student->email,
                     'student_city' => $enrollment->student->city,
@@ -130,9 +133,14 @@ class CertificateController
 
     private function present(Certificate $certificate): array
     {
+        $certificate->loadMissing('enrollment.student');
+        $snapshot = $certificate->snapshot ?? [];
+        $student = $certificate->enrollment?->student;
+        if (empty($snapshot['gender']) && $student?->gender) $snapshot['gender'] = $student->gender;
+        if (empty($snapshot['photo_url']) && $student?->photo_url) $snapshot['photo_url'] = $student->photo_url;
         $baseUrl = rtrim(config('app.website_url') ?: 'https://alnasrenglishacademy.com', '/');
         $url = $baseUrl.'/verify/'.rawurlencode($certificate->certificate_number);
-        return array_merge($certificate->snapshot ?? [], [
+        return array_merge($snapshot, [
             'id' => $certificate->id,
             'certificate_number' => $certificate->certificate_number,
             'issued_date' => $certificate->issued_at->format('Y-m-d'),

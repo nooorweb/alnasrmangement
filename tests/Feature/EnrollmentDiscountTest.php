@@ -15,7 +15,7 @@ class EnrollmentDiscountTest extends TestCase
     public function test_students_enroll_pay_complete_and_receive_verified_certificates_across_courses(): void {
         foreach (['hostel-english','content-creation-video-shooting-editing','ielts-preparation'] as $i=>$slug) {
             $course=Course::where('slug',$slug)->firstOrFail();
-            $student=$this->postJson('/api/admin/students',['full_name'=>'Simulation Student '.$i,'phone'=>'03001234567'])->assertCreated()->json();
+            $student=$this->postJson('/api/admin/students',['full_name'=>'Simulation Student '.$i,'phone'=>'03001234567','gender'=>$i%2?'male':'female'])->assertCreated()->json();
             $data=['student_id'=>$student['id'],'course_id'=>$course->id,'status'=>'enrolled','course_discount'=>'1000','hostel_discount'=>$course->is_hostel?'2000':'0'];
             $enrollment=$this->postJson('/api/admin/enrollments',$data)->assertCreated()->assertJsonPath('course_discount','1000.00')->assertJsonMissingPath('agreed_tuition')->json();
             $period=$course->billing_basis==='monthly'?'2027-01':'package';

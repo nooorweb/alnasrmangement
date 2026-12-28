@@ -23,7 +23,7 @@ class CertificateTest extends TestCase
     private function enrollment(string $status = 'completed', string $name = 'Test Student'): Enrollment
     {
         $course = Course::create(['name' => 'English Course', 'slug' => Str::lower(Str::random(12)), 'description' => 'Course description', 'duration' => '12 weeks']);
-        $student = Student::create(['full_name' => $name, 'father_name' => 'Parent Name', 'phone' => '+92 300 1234567', 'city' => 'Chakdara']);
+        $student = Student::create(['full_name' => $name, 'father_name' => 'Parent Name', 'gender' => 'male', 'phone' => '+92 300 1234567', 'city' => 'Chakdara']);
 
         return Enrollment::create([
             'reference' => Str::upper(Str::random(12)),
@@ -54,6 +54,7 @@ class CertificateTest extends TestCase
         $response = $this->postJson('/api/admin/certificates', ['enrollment_id' => $enrollment->id])
             ->assertCreated()->assertJsonPath('enrollment_reference', $enrollment->reference)
             ->assertJsonPath('student_name', 'Test Student')->assertJsonPath('father_name', 'Parent Name')
+            ->assertJsonPath('gender', 'male')->assertJsonPath('photo_url', null)
             ->assertJsonPath('course_title', 'English Course')->assertJsonPath('status', 'generated');
         $this->assertSame(
             rtrim(config('app.website_url'), '/').'/verify/'.$response->json('certificate_number'),
@@ -132,5 +133,21 @@ class CertificateTest extends TestCase
             'phone' => $enrollment->student->phone,
             'status' => 'completed',
         ])->assertUnprocessable()->assertJsonValidationErrors(['course_id']);
+    }
+
+    public function test_certificate_requires_gender_and_snapshots_the_matching_template_fields(): void
+    {
+        $enrollment = $this->enrollment();
+        $enrollment->student->update(['gender' => null]);
+        $this->signIn();
+        $this->postJson('/api/admin/certificates', ['enrollment_id' => $enrollment->id])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Set the student gender before issuing a certificate.');
+
+        $enrollment->student->update(['gender' => 'female']);
+        $this->postJson('/api/admin/certificates', ['enrollment_id' => $enrollment->id])
+            ->assertCreated()
+            ->assertJsonPath('gender', 'female')
+            ->assertJsonPath('student_name', 'Test Student');
     }
 }
