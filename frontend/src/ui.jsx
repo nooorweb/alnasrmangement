@@ -21,7 +21,7 @@ export function Field({ label, name, errors = {}, children, ...props }) {
 export function Alert({ error, message }) { return error ? <div className="alert error" role="alert">{error}</div> : message ? <div className="alert success" role="status">{message}</div> : null; }
 export function Table({ columns, rows, render, empty = 'No records yet.' }) {
   const [search,setSearch] = useState(''), [page,setPage] = useState(1);
-  const filtered = rows.filter(row => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()));
+  const filtered = rows.filter(row => JSON.stringify(row, (key, value) => key === 'photo_url' || key === 'photo' ? undefined : value).toLowerCase().includes(search.toLowerCase()));
   const pages = Math.max(1,Math.ceil(filtered.length / 7));
   const current = Math.min(page,pages);
   return <div className="table-section"><label className="table-search">Search records<input type="search" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}/></label><p className="table-hint">Swipe the table to see all columns.</p><div className="table-scroll" role="region" aria-label="Records table" tabIndex={0}><table><thead><tr>{columns.map(col => <th key={col}>{col}</th>)}</tr></thead><tbody>{filtered.slice((current-1)*7,current*7).map(render)}{!filtered.length && <tr><td colSpan={columns.length} className="empty">{empty}</td></tr>}</tbody></table></div>{pages > 1 && <div className="pagination"><button disabled={current===1} onClick={() => setPage(current-1)}>Previous</button><span>{current} / {pages}</span><button disabled={current===pages} onClick={() => setPage(current+1)}>Next</button></div>}</div>;

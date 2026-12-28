@@ -67,6 +67,7 @@ class AcademyTest extends TestCase
     {
         $this->assertTrue(password_verify('a-long-test-password',$this->admin->password));
         $this->getJson('/api/admin/students')->assertUnauthorized();
+        $this->get('/api/admin/students')->assertUnauthorized()->assertJsonPath('message', 'Unauthenticated.');
         $this->postJson('/api/auth/login',['email'=>$this->admin->email,'password'=>'wrong'])->assertUnprocessable();
         $login = $this->postJson('/api/auth/login',['email'=>$this->admin->email,'password'=>'a-long-test-password'])->assertOk()->assertJsonStructure(['token','user'=>['name','email']])->json();
         $this->withToken($login['token'])->getJson('/api/admin/profile')->assertOk()->assertJsonMissingPath('password');
