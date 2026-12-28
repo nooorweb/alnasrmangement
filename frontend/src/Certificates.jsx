@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
-import { CERTIFICATE_TEMPLATE_URL, certificateDate } from './certificates';
+import { CERTIFICATE_HEIGHT, CERTIFICATE_WIDTH, certificateDate, certificateTemplateUrl } from './certificates';
 import { Spinner, Alert, Table, useRecords } from './ui';
 import CertificatePreview from './components/CertificatePreview';
 
@@ -50,6 +50,7 @@ function Pagination({ page, lastPage, onChange }) {
 function loadCanvasImage(src, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (/^https?:/i.test(src)) img.crossOrigin = 'anonymous';
     const timer = setTimeout(() => reject(new Error('Image timed out while loading.')), timeoutMs);
     img.onload = () => { clearTimeout(timer); resolve(img); };
     img.onerror = () => { clearTimeout(timer); reject(new Error('Image failed to load.')); };
@@ -58,13 +59,14 @@ function loadCanvasImage(src, timeoutMs = 15000) {
 }
 
 async function downloadCertificateImage(certificate) {
-  const w = 1696;
-  const h = 2402;
+  if (certificate.gender !== 'male' && certificate.gender !== 'female') throw new Error('Set the student gender before downloading this certificate.');
+  const w = CERTIFICATE_WIDTH;
+  const h = CERTIFICATE_HEIGHT;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  const template = await loadCanvasImage(CERTIFICATE_TEMPLATE_URL);
+  const template = await loadCanvasImage(certificateTemplateUrl(certificate.gender));
   ctx.drawImage(template, 0, 0, w, h);
 
   ctx.fillStyle = '#000';
@@ -108,6 +110,20 @@ async function downloadCertificateImage(certificate) {
       ctx.fillText(part, x, y);
       x += tw + gap;
     }
+  }
+
+  if (certificate.photo_url) {
+    const photo = await loadCanvasImage(certificate.photo_url);
+    const photoW = w * 0.164;
+    const photoH = photoW * 5 / 4;
+    const photoX = w * 0.742;
+    const photoY = h * 0.236;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(photoX, photoY, photoW, photoH);
+    ctx.drawImage(photo, photoX, photoY, photoW, photoH);
+    ctx.strokeStyle = '#c9b27a';
+    ctx.lineWidth = Math.max(1, Math.round(w * 0.0012));
+    ctx.strokeRect(photoX, photoY, photoW, photoH);
   }
 
   if (certificate.qr_image) {
@@ -235,6 +251,7 @@ export default function Certificates() {
     setPrintError('');
     try {
       const images = document.querySelectorAll('.certificate-template-document img');
+      if (preview.gender !== 'male' && preview.gender !== 'female') throw new Error('Missing student gender');
       if (!preview.qr_image) throw new Error('Missing verification code');
       await Promise.all(Array.from(images, image => waitForImage(image)));
       window.print();

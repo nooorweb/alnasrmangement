@@ -50,7 +50,7 @@ Artisan::command('alnasr:demo {--remove}', function () {
   $names = ['Ayesha Khan','Muhammad Hamza','Fatima Noor','Bilal Ahmad','Zainab Ali','Usman Shah','Maryam Iqbal','Hassan Raza','Hira Yousaf','Saad Rehman','Iqra Saleem','Omar Farooq','Sana Javed','Abdullah Tariq','Mahnoor Asif','Ali Hassan','Anum Khalid','Danish Akbar','Sara Nadeem','Fahad Malik','Laiba Salman'];
   $admin = Admin::where('is_active',true)->first();
   foreach ($names as $i=>$name) {
-   $student = \App\Models\Student::create(['full_name'=>$name,'father_name'=>['Ahmad Khan','Rashid Ali','Muhammad Iqbal'][$i%3],'phone'=>'0000'.str_pad((string)($i+1),7,'0',STR_PAD_LEFT),'email'=>'demo.student.'.($i+1).'@example.test','city'=>['Chakdara','Timergara','Mingora'][$i%3],'address'=>'Fictional demo address for client review','status'=>'active']);
+   $student = \App\Models\Student::create(['full_name'=>$name,'father_name'=>['Ahmad Khan','Rashid Ali','Muhammad Iqbal'][$i%3],'gender'=>$i%2?'male':'female','phone'=>'0000'.str_pad((string)($i+1),7,'0',STR_PAD_LEFT),'email'=>'demo.student.'.($i+1).'@example.test','city'=>['Chakdara','Timergara','Mingora'][$i%3],'address'=>'Fictional demo address for client review','status'=>'active']);
    $ids['students'][] = $student->id;
    if ($i<7) continue;
    $course = \App\Models\Course::findOrFail($ids['courses'][$i%2]);

@@ -1,6 +1,7 @@
 .certificate-modal-header,.certificate-modal-actions,.certificate-modal-alert{max-width:680px;width:100%;margin:0 auto}
-.certificate-template-document{width:min(100%,680px);position:relative;flex:none;container-type:inline-size;overflow:hidden;aspect-ratio:1696/2402;padding:0;background:white;color:#000}
+.certificate-template-document{width:min(100%,680px);position:relative;flex:none;container-type:inline-size;overflow:hidden;aspect-ratio:1664/2356;padding:0;background:white;color:#000}
 .certificate-template-art{display:block;width:100%;height:auto}
+.certificate-template-photo{position:absolute;left:74.2%;top:23.6%;width:16.4%;aspect-ratio:4/5;object-fit:cover;background:#fff;border:1px solid #c9b27a}
 .certificate-template-number,.certificate-template-enrollment,.certificate-template-issue-date,.certificate-template-recipient>*{position:absolute;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;line-height:1.1;margin:0;font-size:1.8cqw;color:#000}
 .certificate-template-number,.certificate-template-enrollment{left:47.7%;width:22%}
 .certificate-template-number{bottom:69.6%}
@@ -36,6 +37,6 @@
   body.printing-certificate .certificate-screen>:not(.certificate-preview-dialog){display:none !important}
   body.printing-certificate .certificate-preview-dialog{position:static !important;inset:auto !important;display:block !important;overflow:visible !important;padding:0 !important;background:none !important}
   body.printing-certificate .certificate-preview-dialog .no-print{display:none !important}
-  body.printing-certificate .certificate-template-document{position:relative !important;inset:auto !important;width:100% !important;height:auto !important;aspect-ratio:1696/2402 !important;max-width:194mm !important;margin:0 auto !important;padding:0 !important;box-shadow:none !important;break-inside:avoid}
-  .certificate-template-art{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body.printing-certificate .certificate-template-document{position:relative !important;inset:auto !important;width:100% !important;height:auto !important;aspect-ratio:1664/2356 !important;max-width:194mm !important;margin:0 auto !important;padding:0 !important;box-shadow:none !important;break-inside:avoid}
+  .certificate-template-art,.certificate-template-photo{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }

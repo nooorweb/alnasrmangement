@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { CERTIFICATE_TEMPLATE_URL, certificateDate } from '../certificates';
+import { certificateDate, certificateTemplateUrl } from '../certificates';
 import '../styles/documents.css';
 import '../styles/certificate.css';
 
 export default function CertificatePreview({ certificate }) {
   const [templateError, setTemplateError] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
+  const genderReady = certificate.gender === 'male' || certificate.gender === 'female';
   return <article className="certificate-document certificate-template-document">
-    <img className="certificate-template-art" src={CERTIFICATE_TEMPLATE_URL} alt="Al-Nasr certificate of course completion" onError={() => setTemplateError(true)}/>
+    {genderReady ? <img className="certificate-template-art" src={certificateTemplateUrl(certificate.gender)} alt="Al-Nasr certificate of course completion" onError={() => setTemplateError(true)}/> : <p className="certificate-template-error" role="alert">Set the student gender before printing this certificate.</p>}
     {templateError && <p className="certificate-template-error" role="alert">The certificate template could not be loaded. Check the connection before printing.</p>}
+    {certificate.photo_url && !photoError && <img className="certificate-template-photo" src={certificate.photo_url} alt={certificate.student_name ? `${certificate.student_name} photo` : 'Student photo'} onError={() => setPhotoError(true)}/>}
+    {photoError && <p className="certificate-template-error" role="alert">The student photo could not be loaded. Check the connection before printing.</p>}
     <div className="certificate-template-number"><strong>{certificate.certificate_number}</strong></div>
     <div className="certificate-template-enrollment"><strong>{certificate.enrollment_reference}</strong></div>
     <div className="certificate-template-issue-date"><strong>{certificateDate(certificate.issued_date)}</strong></div>

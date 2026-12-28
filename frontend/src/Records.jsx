@@ -89,13 +89,45 @@ function firstBillPreview(course, courseDiscount, hostelDiscount, paidNow) {
   return { gross, discount, total, remaining: Math.max(0, total - paid) };
 }
 function StudentFields({ student, errors }) {
-  return [['Full name','full_name',true],["Father / guardian name",'father_name'],['Phone','phone',true],['Email','email'],['City / country','city'],['Address','address']].map(([label,key,required])=><Field key={key} label={label} name={key} type={key==='email'?'email':'text'} required={required} defaultValue={student[key] || ''} errors={errors}/>);
+  return <>
+    {[['Full name','full_name',true],["Father / guardian name",'father_name'],['Phone','phone',true],['Email','email'],['City / country','city'],['Address','address']].map(([label,key,required])=><Field key={key} label={label} name={key} type={key==='email'?'email':'text'} required={required} defaultValue={student[key] || ''} errors={errors}/>)}
+    <Field label="Gender" name="gender" errors={errors}><select name="gender" required defaultValue={student.gender || ''}><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></Field>
+  </>;
+}
+function StudentPhotoFields({ preview, currentUrl, errors, onFile }) {
+  return <>
+    <Field label="Student photo (JPEG, PNG or WebP; up to 2 MB)" name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>onFile(event.target.files?.[0] || null)} errors={errors}/>
+    <div className="full-width">{(preview || currentUrl) && <img className="student-photo" src={preview || currentUrl} alt="Student photo preview"/>}<p className="help">Optional passport-style photo for the certificate. The server stores a small 400×500 copy. Leave the field blank to keep the current photo.</p></div>
+  </>;
+}
+function useStudentPhoto() {
+  const [photoFile,setPhotoFile]=useState(null),[photoPreview,setPhotoPreview]=useState(null);
+  useEffect(()=>{
+    const url=photoFile ? URL.createObjectURL(photoFile) : null;
+    setPhotoPreview(url);
+    return ()=>{if(url)URL.revokeObjectURL(url);};
+  },[photoFile]);
+  function choosePhoto(file) {
+    if (file && file.size > 2 * 1024 * 1024) return 'The student photo must be 2 MB or smaller.';
+    setPhotoFile(file);
+    return '';
+  }
+  return {photoFile,photoPreview,setPhotoFile,choosePhoto};
+}
+async function saveStudentRecord(editing, form, photoFile) {
+  const values=Object.fromEntries(new FormData(form));
+  delete values.photo;
+  const saved=await api('students'+(editing.id?'/'+editing.id:''),{method:editing.id?'PUT':'POST',body:values});
+  if(photoFile?.size){const upload=new FormData();upload.append('photo',photoFile);return api('students/'+saved.id+'/photo',{method:'POST',body:upload});}
+  return saved;
 }
 export function Students() {
   const editor=useEditor('students');
   const enrollments=useRecords('enrollments',editor.version);
   const [viewingStudent,setViewingStudent]=useState(null);
   const [statusFilter,setStatusFilter]=useState('all');
+  const photo=useStudentPhoto();
+  function editStudent(row) { photo.setPhotoFile(null); editor.edit(row); }
   const enrollmentsByStudent = new Map();
   (enrollments.data || []).forEach(row => {
     const key = String(row.student_id);
@@ -115,16 +147,17 @@ export function Students() {
   const studentEnrollments=selectedStudent?._enrollments || [];
   async function submit(event){
     event.preventDefault();editor.setBusy(true);editor.setError('');editor.setErrors({});
-    try{await api('students'+(editor.editing.id?'/'+editor.editing.id:''),{method:editor.editing.id?'PUT':'POST',body:Object.fromEntries(new FormData(event.currentTarget))});editor.done('Student saved.');}
+    try{await saveStudentRecord(editor.editing,event.currentTarget,photo.photoFile);photo.setPhotoFile(null);editor.done('Student saved.');}
     catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
-  return <><div className="page-heading"><div><h1>Students</h1><p>All students, their enrollment status, and course history.</p></div><button className="primary" onClick={()=>editor.edit({})}>Add student</button></div><Alert error={editor.error || editor.records.error || enrollments.error} message={editor.message}/>
+  return <><div className="page-heading"><div><h1>Students</h1><p>All students, their enrollment status, and course history.</p></div><button className="primary" onClick={()=>editStudent({})}>Add student</button></div><Alert error={editor.error || editor.records.error || enrollments.error} message={editor.message}/>
     <div className="row-actions" style={{marginBottom:'14px'}}><select aria-label="Filter by status" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)} style={{minWidth:'180px'}}><option value="all">All statuses</option><option value="enrolled">Enrolled</option><option value="not_enrolled">Not enrolled</option><option value="completed">Completed</option></select></div>
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}><h2 className="full-width">{editor.editing.id?'Edit student':'New student'}</h2>
-      <StudentFields student={editor.editing} errors={editor.errors}/><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
+      <StudentFields student={editor.editing} errors={editor.errors}/><StudentPhotoFields preview={photo.photoPreview} currentUrl={editor.editing.photo_url} errors={editor.errors} onFile={file=>{const message=photo.choosePhoto(file);if(message)editor.setError(message);}}/><FormActions busy={editor.busy} cancel={()=>{photo.setPhotoFile(null);editor.setEditing(null);}}/>
     </form>}
-    {visibleStudents ? <Table columns={['Student','Contact','Course','Status','Actions']} rows={visibleStudents} empty={statusFilter === 'all' ? 'No students yet.' : `No ${statusLabels[statusFilter].toLowerCase()} students.`} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.city}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row._course}</td><td><span className={'badge '+(row._status==='enrolled'||row._status==='completed'?'active':'')}>{statusLabels[row._status]}</span></td><td><div className="row-actions">{row._status==='not_enrolled' && <Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>Details</button><button onClick={()=>editor.edit(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && !enrollments.error && <Spinner/>}
-    {viewingStudent && selectedStudent && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedStudent.full_name} · details</h2><p>{selectedStudent.father_name ? `Father / guardian: ${selectedStudent.father_name} · ` : ''}{selectedStudent.phone}{selectedStudent.email ? ` · ${selectedStudent.email}` : ''}{selectedStudent.city ? ` · ${selectedStudent.city}` : ''}</p></div><div className="row-actions"><Link className="button primary" to={`/enrollments?student_id=${selectedStudent.id}`}>Enroll in course</Link><button onClick={()=>setViewingStudent(null)}>Close</button></div></div>
+    {visibleStudents ? <Table columns={['Student','Contact','Course','Status','Actions']} rows={visibleStudents} empty={statusFilter === 'all' ? 'No students yet.' : `No ${statusLabels[statusFilter].toLowerCase()} students.`} render={row=><tr key={row.id}><td><strong>{row.full_name}</strong><small>{row.gender ? row.gender[0].toUpperCase()+row.gender.slice(1) : 'Gender not set'}{row.city ? ` · ${row.city}` : ''}</small></td><td>{row.phone}<small>{row.email}</small></td><td>{row._course}</td><td><span className={'badge '+(row._status==='enrolled'||row._status==='completed'?'active':'')}>{statusLabels[row._status]}</span></td><td><div className="row-actions">{row._status==='not_enrolled' && <Link className="button primary" to={`/enrollments?student_id=${row.id}`}>Enroll</Link>}<button onClick={()=>setViewingStudent(row.id)}>Details</button><button onClick={()=>editStudent(row)}>Edit</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/> : !editor.records.error && !enrollments.error && <Spinner/>}
+    {viewingStudent && selectedStudent && <section className="panel related-records"><div className="page-heading"><div><h2>{selectedStudent.full_name} · details</h2><p>{selectedStudent.gender ? `${selectedStudent.gender[0].toUpperCase()+selectedStudent.gender.slice(1)} · ` : 'Gender not set · '}{selectedStudent.father_name ? `Father / guardian: ${selectedStudent.father_name} · ` : ''}{selectedStudent.phone}{selectedStudent.email ? ` · ${selectedStudent.email}` : ''}{selectedStudent.city ? ` · ${selectedStudent.city}` : ''}</p></div><div className="row-actions"><Link className="button primary" to={`/enrollments?student_id=${selectedStudent.id}`}>Enroll in course</Link><button onClick={()=>setViewingStudent(null)}>Close</button></div></div>
+      {selectedStudent.photo_url && <img className="student-photo" src={selectedStudent.photo_url} alt={selectedStudent.full_name+' photo'}/>}
       {selectedStudent.address && <p>{selectedStudent.address}</p>}
       <Alert error={enrollments.error}/>{enrollments.data ? <Table columns={['Course','Reference','Start date','Status','Actions']} rows={studentEnrollments} empty="This student has no course enrollments." render={row=><tr key={row.id}><td><strong>{row.course.name}</strong></td><td>{row.reference}</td><td>{row.start_date || '—'}</td><td><span className={'badge '+(row.status==='enrolled'||row.status==='completed'?'active':'')}>{row.status}</span></td><td><Link to="/enrollments">Manage</Link></td></tr>}/> : !enrollments.error && <Spinner/>}
     </section>}
@@ -144,6 +177,7 @@ export function Enrollments(){
   const [hostelDiscount,setHostelDiscount]=useState('0');
   const [paidNow,setPaidNow]=useState('0');
   const [studentEdit,setStudentEdit]=useState(null);
+  const photo=useStudentPhoto();
   const canBill = course && course.fee != null && course.billing_basis !== 'unannounced' && status === 'enrolled' && (!editor.editing?.id || editor.editing.status === 'pending');
   const preview = firstBillPreview(course, courseDiscount, hostelDiscount, canBill && collect ? paidNow : 0);
   const visibleEnrollments = editor.records.data;
@@ -169,12 +203,12 @@ export function Enrollments(){
   }
   async function saveStudent(event){
     event.preventDefault();editor.setBusy(true);editor.setError('');editor.setErrors({});
-    try{await api('students/'+studentEdit.id,{method:'PUT',body:Object.fromEntries(new FormData(event.currentTarget))});setStudentEdit(null);editor.done('Student saved.');}
+    try{await saveStudentRecord(studentEdit,event.currentTarget,photo.photoFile);photo.setPhotoFile(null);setStudentEdit(null);editor.done('Student saved.');}
     catch(cause){editor.setError(cause.message);editor.setErrors(cause.fields || {});}finally{editor.setBusy(false);}
   }
   return <><div className="page-heading"><div><h1>Enrollments</h1><p>Enroll a student in a course and manage enrollment records.</p></div><div className="row-actions"><Link className="button" to="/students">← Back to students</Link><button className="primary" onClick={()=>edit({status:'pending'})}>Add enrollment</button></div></div><Alert error={editor.error || editor.records.error || students.error || courses.error} message={editor.message}/>
     {studentEdit && <form className="panel form-grid" onSubmit={saveStudent} key={'student-'+studentEdit.id}><h2 className="full-width">Edit student</h2>
-      <StudentFields student={studentEdit} errors={editor.errors}/><FormActions busy={editor.busy} cancel={()=>setStudentEdit(null)}/>
+      <StudentFields student={studentEdit} errors={editor.errors}/><StudentPhotoFields preview={photo.photoPreview} currentUrl={studentEdit.photo_url} errors={editor.errors} onFile={file=>{const message=photo.choosePhoto(file);if(message)editor.setError(message);}}/><FormActions busy={editor.busy} cancel={()=>{photo.setPhotoFile(null);setStudentEdit(null);}}/>
     </form>}
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}><h2 className="full-width">{editor.editing.id?'Edit enrollment':'New enrollment'}</h2>
       <Field label="Student" name="student_id" errors={editor.errors}><select name="student_id" required value={selectedStudent} onChange={event=>setSelectedStudent(event.target.value)}><option value="">Choose a student</option>{students.data?.map(s=><option value={s.id} key={s.id}>{s.full_name} · {s.phone}</option>)}</select></Field>
@@ -193,6 +227,6 @@ export function Enrollments(){
       </>}
       <Field label="Notes (optional)" name="notes" className="full-width" errors={editor.errors}><textarea name="notes" rows="3" defaultValue={editor.editing.notes || ''}/></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
-    {visibleEnrollments?<Table columns={['Student / reference','Course','Status','Actions']} rows={visibleEnrollments} empty="No enrolled or completed students yet." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td><span className={'badge '+(row.status==='enrolled'||row.status==='completed'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button onClick={()=>{editor.setEditing(null);setStudentEdit(row.student);}}>Edit student</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<Spinner/>}
+    {visibleEnrollments?<Table columns={['Student / reference','Course','Status','Actions']} rows={visibleEnrollments} empty="No enrolled or completed students yet." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td><span className={'badge '+(row.status==='enrolled'||row.status==='completed'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button onClick={()=>{editor.setEditing(null);photo.setPhotoFile(null);setStudentEdit(row.student);}}>Edit student</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<Spinner/>}
   </>;
 }

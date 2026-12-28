@@ -1,4 +1,10 @@
-export const CERTIFICATE_TEMPLATE_URL = `${import.meta.env?.BASE_URL || '/'}certificate-template.jpeg`;
+export const CERTIFICATE_WIDTH = 1664;
+export const CERTIFICATE_HEIGHT = 2356;
+
+export function certificateTemplateUrl(gender) {
+  const file = gender === 'female' ? 'certificate-female.jpeg' : 'certificate-male.jpeg';
+  return `${import.meta.env?.BASE_URL || '/'}${file}`;
+}
 
 export function certificateDate(value) {
   if (!value) return '—';

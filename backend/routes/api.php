@@ -25,6 +25,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', \App\Http\Middleware\ActiveA
     Route::get('/students',[StudentController::class,'index']);
     Route::post('/students',[StudentController::class,'save']);
     Route::put('/students/{student}',[StudentController::class,'save']);
+    Route::post('/students/{student}/photo',[StudentController::class,'photo']);
     Route::delete('/students/{student}',[StudentController::class,'destroy']);
     Route::get('/enrollments',[EnrollmentController::class,'index']);
     Route::post('/enrollments',[EnrollmentController::class,'store']);

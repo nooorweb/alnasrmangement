@@ -210,6 +210,8 @@ CREATE TABLE `students` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `full_name` varchar(255) NOT NULL,
   `father_name` varchar(255) DEFAULT NULL,
+  `gender` varchar(10) DEFAULT NULL,
+  `photo` varchar(255) DEFAULT NULL,
   `phone` varchar(30) NOT NULL,
   `email` varchar(255) DEFAULT NULL,
   `city` varchar(255) DEFAULT NULL,
