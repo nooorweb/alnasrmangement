@@ -22,7 +22,8 @@ class StudentController
     }
     public function photo(Request $request, Student $student)
     {
-        $request->validate(['photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=4000,max_height=4000']);
+        if (!$request->hasFile('photo')) return $student;
+        $request->validate(['photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=4000,max_height=4000']);
         $path = StudentPhoto::store($request->file('photo'));
         try {
             $previous = DB::transaction(function () use ($student, $path) {

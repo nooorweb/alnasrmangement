@@ -4,6 +4,7 @@ namespace App\Services;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class StudentPhoto
 {
@@ -17,6 +18,24 @@ class StudentPhoto
     }
 
     public static function store(UploadedFile $file): string
+    {
+        Storage::disk('public')->makeDirectory('students');
+        try {
+            return self::canProcess() ? self::storeCompressed($file) : self::storeOriginal($file);
+        } catch (HttpException $error) {
+            throw $error;
+        } catch (\Throwable $error) {
+            report($error);
+            abort(500, 'The student photo could not be saved. Please try again.');
+        }
+    }
+
+    private static function canProcess(): bool
+    {
+        return extension_loaded('gd') && function_exists('imagecreatetruecolor') && function_exists('imagejpeg') && function_exists('imagecreatefromjpeg');
+    }
+
+    private static function storeCompressed(UploadedFile $file): string
     {
         $source = self::load($file);
         abort_unless($source, 422, 'The student photo could not be read. Use a JPEG, PNG or WebP image.');
@@ -32,13 +51,23 @@ class StudentPhoto
         return $path;
     }
 
+    private static function storeOriginal(UploadedFile $file): string
+    {
+        $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
+        if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) $extension = 'jpg';
+        $path = 'students/'.Str::lower(Str::random(40)).'.'.$extension;
+        $binary = @file_get_contents($file->getRealPath() ?: '');
+        abort_unless(is_string($binary) && $binary !== '' && Storage::disk('public')->put($path, $binary), 500, 'The student photo could not be saved. Please try again.');
+        return $path;
+    }
+
     private static function load(UploadedFile $file): \GdImage|false
     {
         $path = $file->getRealPath();
         $mime = $file->getMimeType() ?: (mime_content_type($path) ?: '');
         $image = match ($mime) {
             'image/jpeg', 'image/jpg' => @imagecreatefromjpeg($path),
-            'image/png' => @imagecreatefrompng($path),
+            'image/png' => function_exists('imagecreatefrompng') ? @imagecreatefrompng($path) : false,
             'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
             default => false,
         };
