@@ -24,19 +24,14 @@ class StudentController
     {
         if (!$request->hasFile('photo')) return $student;
         $request->validate(['photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=4000,max_height=4000']);
-        $path = StudentPhoto::store($request->file('photo'));
-        try {
-            $previous = DB::transaction(function () use ($student, $path) {
-                $locked = Student::lockForUpdate()->findOrFail($student->id);
-                $previous = $locked->photo;
-                $locked->update(['photo' => $path]);
-                return $previous;
-            });
-        } catch (\Throwable $error) {
-            Storage::disk('public')->delete($path);
-            throw $error;
-        }
-        if ($previous) Storage::disk('public')->delete($previous);
+        $photoData = StudentPhoto::store($request->file('photo'));
+        $previous = DB::transaction(function () use ($student, $photoData) {
+            $locked = Student::lockForUpdate()->findOrFail($student->id);
+            $previous = $locked->photo;
+            $locked->update(['photo' => $photoData]);
+            return $previous;
+        });
+        if (StudentPhoto::isStoredFile($previous)) Storage::disk('public')->delete($previous);
         return $student->fresh();
     }
     public function destroy(Student $student)
@@ -44,7 +39,7 @@ class StudentController
         abort_if($student->enrollments()->exists(),409,'This student has enrollments and cannot be deleted.');
         $photo = $student->photo;
         $student->delete();
-        if ($photo) Storage::disk('public')->delete($photo);
+        if (StudentPhoto::isStoredFile($photo)) Storage::disk('public')->delete($photo);
         return ['message' => 'Student deleted.'];
     }
 }

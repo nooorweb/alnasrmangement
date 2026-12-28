@@ -2,8 +2,6 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class StudentPhoto
@@ -12,16 +10,26 @@ class StudentPhoto
     public const HEIGHT = 500;
     public const JPEG_QUALITY = 80;
 
-    public static function url(?string $path): ?string
+    public static function url(?string $value): ?string
     {
-        return $path ? rtrim(config('app.url'), '/').'/media/'.basename($path) : null;
+        if (!$value) return null;
+        if (str_starts_with($value, 'data:image/')) return $value;
+        return rtrim(config('app.url'), '/').'/media/'.basename($value);
+    }
+
+    public static function isStoredFile(?string $value): bool
+    {
+        return is_string($value) && $value !== '' && !str_starts_with($value, 'data:');
     }
 
     public static function store(UploadedFile $file): string
     {
-        Storage::disk('public')->makeDirectory('students');
         try {
-            return self::canProcess() ? self::storeCompressed($file) : self::storeOriginal($file);
+            if (self::canProcess()) {
+                $compressed = self::tryCompress($file);
+                if ($compressed !== null) return $compressed;
+            }
+            return self::encodeOriginal($file);
         } catch (HttpException $error) {
             throw $error;
         } catch (\Throwable $error) {
@@ -32,39 +40,48 @@ class StudentPhoto
 
     private static function canProcess(): bool
     {
-        return extension_loaded('gd') && function_exists('imagecreatetruecolor') && function_exists('imagejpeg') && function_exists('imagecreatefromjpeg');
+        return extension_loaded('gd')
+            && function_exists('imagecreatetruecolor')
+            && function_exists('imagejpeg')
+            && function_exists('imagecreatefromjpeg');
     }
 
-    private static function storeCompressed(UploadedFile $file): string
+    private static function tryCompress(UploadedFile $file): ?string
     {
-        $source = self::load($file);
-        abort_unless($source, 422, 'The student photo could not be read. Use a JPEG, PNG or WebP image.');
-        $fitted = self::cover($source, self::WIDTH, self::HEIGHT);
-        imagedestroy($source);
-        ob_start();
-        $encoded = imagejpeg($fitted, null, self::JPEG_QUALITY);
-        $binary = ob_get_clean();
-        imagedestroy($fitted);
-        abort_unless($encoded && is_string($binary) && $binary !== '', 500, 'The student photo could not be saved. Please try again.');
-        $path = 'students/'.Str::lower(Str::random(40)).'.jpg';
-        abort_unless(Storage::disk('public')->put($path, $binary), 500, 'The student photo could not be saved. Please try again.');
-        return $path;
+        try {
+            $source = self::load($file);
+            if (!$source) return null;
+            $fitted = self::cover($source, self::WIDTH, self::HEIGHT);
+            imagedestroy($source);
+            ob_start();
+            $encoded = imagejpeg($fitted, null, self::JPEG_QUALITY);
+            $binary = ob_get_clean();
+            imagedestroy($fitted);
+            if (!$encoded || !is_string($binary) || $binary === '') return null;
+            return 'data:image/jpeg;base64,'.base64_encode($binary);
+        } catch (\Throwable $error) {
+            if (ob_get_level() > 0) @ob_end_clean();
+            report($error);
+            return null;
+        }
     }
 
-    private static function storeOriginal(UploadedFile $file): string
+    private static function encodeOriginal(UploadedFile $file): string
     {
-        $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
-        if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) $extension = 'jpg';
-        $path = 'students/'.Str::lower(Str::random(40)).'.'.$extension;
-        $binary = @file_get_contents($file->getRealPath() ?: '');
-        abort_unless(is_string($binary) && $binary !== '' && Storage::disk('public')->put($path, $binary), 500, 'The student photo could not be saved. Please try again.');
-        return $path;
+        $path = $file->getRealPath() ?: '';
+        $binary = @file_get_contents($path);
+        abort_unless(is_string($binary) && $binary !== '', 500, 'The student photo could not be saved. Please try again.');
+        $mime = strtolower($file->getMimeType() ?: (@mime_content_type($path) ?: 'image/jpeg'));
+        if ($mime === 'image/jpg') $mime = 'image/jpeg';
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) $mime = 'image/jpeg';
+        return 'data:'.$mime.';base64,'.base64_encode($binary);
     }
 
     private static function load(UploadedFile $file): \GdImage|false
     {
         $path = $file->getRealPath();
-        $mime = $file->getMimeType() ?: (mime_content_type($path) ?: '');
+        if (!$path) return false;
+        $mime = $file->getMimeType() ?: (@mime_content_type($path) ?: '');
         $image = match ($mime) {
             'image/jpeg', 'image/jpg' => @imagecreatefromjpeg($path),
             'image/png' => function_exists('imagecreatefrompng') ? @imagecreatefrompng($path) : false,
@@ -80,6 +97,7 @@ class StudentPhoto
     {
         if (!function_exists('exif_read_data')) return $image;
         $exif = @exif_read_data($path);
+        if (!is_array($exif)) return $image;
         $orientation = (int) ($exif['Orientation'] ?? 1);
         $rotated = match ($orientation) {
             3 => imagerotate($image, 180, 0),

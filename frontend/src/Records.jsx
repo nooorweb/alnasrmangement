@@ -97,7 +97,7 @@ function StudentFields({ student, errors }) {
 function StudentPhotoFields({ preview, currentUrl, errors, onFile }) {
   return <>
     <Field label="Student photo (JPEG, PNG or WebP; up to 2 MB)" name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>onFile(event.target.files?.[0] || null)} errors={errors}/>
-    <div className="full-width">{(preview || currentUrl) && <img className="student-photo" src={preview || currentUrl} alt="Student photo preview"/>}<p className="help">Optional passport-style photo for the certificate. The server stores a small 400×500 copy. Leave the field blank to keep the current photo.</p></div>
+    <div className="full-width">{(preview || currentUrl) && <img className="student-photo" src={preview || currentUrl} alt="Student photo preview"/>}<p className="help">Optional passport-style photo for the certificate. Stored compressed (400×500 JPEG) in the database. Leave the field blank to keep the current photo.</p></div>
   </>;
 }
 function useStudentPhoto() {
@@ -179,8 +179,13 @@ export function Enrollments(){
   const [studentEdit,setStudentEdit]=useState(null);
   const photo=useStudentPhoto();
   const canBill = course && course.fee != null && course.billing_basis !== 'unannounced' && status === 'enrolled' && (!editor.editing?.id || editor.editing.status === 'pending');
-  const preview = firstBillPreview(course, courseDiscount, hostelDiscount, canBill && collect ? paidNow : 0);
+  const preview = firstBillPreview(course, courseDiscount, course?.is_hostel ? hostelDiscount : '0', canBill && collect ? paidNow : 0);
   const visibleEnrollments = editor.records.data;
+  function changeCourse(courseId) {
+    setSelectedCourse(courseId);
+    const next = courses.data?.find(c => String(c.id) === String(courseId));
+    if (!next?.is_hostel) setHostelDiscount('0');
+  }
   function edit(row){setStatus(row.status);setBillKey(crypto.randomUUID());setCollect(true);setSelectedCourse(row.course_id || '');setSelectedStudent(row.student_id ? String(row.student_id) : '');setCourseDiscount(row.course_discount ?? '0');setHostelDiscount(row.hostel_discount ?? '0');setPaidNow('0');setStudentEdit(null);editor.edit(row);}
   useEffect(()=>{
     if((!studentPrefill&&!coursePrefill)||!students.data||!courses.data)return;
@@ -212,7 +217,7 @@ export function Enrollments(){
     </form>}
     {editor.editing && <form className="panel form-grid" onSubmit={submit} key={editor.editing.id || 'new'}><h2 className="full-width">{editor.editing.id?'Edit enrollment':'New enrollment'}</h2>
       <Field label="Student" name="student_id" errors={editor.errors}><select name="student_id" required value={selectedStudent} onChange={event=>setSelectedStudent(event.target.value)}><option value="">Choose a student</option>{students.data?.map(s=><option value={s.id} key={s.id}>{s.full_name} · {s.phone}</option>)}</select></Field>
-      <Field label="Course" name="course_id" errors={editor.errors}><select name="course_id" required value={selectedCourse} onChange={e=>setSelectedCourse(e.target.value)}><option value="">Choose a course</option>{courses.data?.filter(c=>c.is_active || c.id===editor.editing.course_id).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
+      <Field label="Course" name="course_id" errors={editor.errors}><select name="course_id" required value={selectedCourse} onChange={e=>changeCourse(e.target.value)}><option value="">Choose a course</option>{courses.data?.filter(c=>c.is_active || c.id===editor.editing.course_id).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
       <Field label="Status" name="status" errors={editor.errors}><select name="status" value={status} onChange={event=>setStatus(event.target.value)}>{['pending','enrolled','completed','cancelled'].map(s=><option key={s}>{s}</option>)}</select></Field>
       <Field label="Preferred schedule" name="preferred_schedule" defaultValue={editor.editing.preferred_schedule || ''} errors={editor.errors}/>
       <Field label="Start date" name="start_date" type="date" defaultValue={editor.editing.start_date || course?.start_date || ''} errors={editor.errors}/>
@@ -222,7 +227,7 @@ export function Enrollments(){
       <p className="full-width">Discounts apply to each new bill and appear in Fees with the remaining balance.</p>
       {canBill && <label className="full-width enrollment-billing-toggle"><input type="checkbox" checked={collect} onChange={event=>setCollect(event.target.checked)}/> Create the first bill at enrollment</label>}
       {canBill && collect && <>
-        <Field label="Amount paid now (Rs)" name="amount" type="number" min="0" step="0.01" value={paidNow} onChange={event=>setPaidNow(event.target.value)} errors={editor.errors}/>
+        <Field label="Initial amount paid now (Rs)" name="amount" type="number" min="0" max={preview?.total} step="0.01" value={paidNow} onChange={event=>setPaidNow(event.target.value)} errors={editor.errors}/>
         <Field label="Payment method" name="method" errors={editor.errors}><select name="method"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></Field>
       </>}
       <Field label="Notes (optional)" name="notes" className="full-width" errors={editor.errors}><textarea name="notes" rows="3" defaultValue={editor.editing.notes || ''}/></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
