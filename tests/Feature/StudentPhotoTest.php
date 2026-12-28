@@ -3,6 +3,7 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\Student;
+use App\Services\StudentPhoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -28,30 +29,55 @@ class StudentPhotoTest extends TestCase
         return $this->post('/api/admin/students/'.$this->student->id.'/photo', ['photo' => $file], ['Accept' => 'application/json']);
     }
 
-    public function test_photo_is_resized_served_and_replaced(): void
+    private function assertCompressedDataUri(string $dataUri): void
     {
-        $first = $this->upload(UploadedFile::fake()->image('first.jpg', 800, 600))->assertOk()->json();
-        $oldPath = $this->student->fresh()->photo;
-        $this->assertNotNull($first['photo_url']);
-        $this->assertStringContainsString('/media/', $first['photo_url']);
-        Storage::disk('public')->assertExists($oldPath);
-        $stored = Storage::disk('public')->path($oldPath);
-        $size = getimagesize($stored);
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $dataUri);
+        $binary = base64_decode(substr($dataUri, strlen('data:image/jpeg;base64,')), true);
+        $this->assertIsString($binary);
+        $this->assertLessThan(80 * 1024, strlen($binary));
+        $size = getimagesizefromstring($binary);
+        $this->assertIsArray($size);
         $this->assertSame(400, $size[0]);
         $this->assertSame(500, $size[1]);
         $this->assertSame('image/jpeg', $size['mime']);
-        $this->assertLessThan(80 * 1024, filesize($stored));
-        $this->get('/media/'.basename($oldPath))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
 
-        $second = $this->upload(UploadedFile::fake()->image('second.png', 640, 900))->assertOk()->json();
-        $this->assertNotSame($first['photo_url'], $second['photo_url']);
-        Storage::disk('public')->assertMissing($oldPath);
-        Storage::disk('public')->assertExists($this->student->fresh()->photo);
-        $this->assertCount(1, Storage::disk('public')->allFiles('students'));
-        $this->get('/media/'.basename($oldPath))->assertNotFound();
+    public function test_photo_is_compressed_and_saved_in_database_and_replaced(): void
+    {
+        $first = $this->upload(UploadedFile::fake()->image('first.jpg', 800, 600))->assertOk()->assertJsonMissingPath('photo')->json();
+        $firstData = $this->student->fresh()->photo;
+        $this->assertSame($firstData, $first['photo_url']);
+        $this->assertCompressedDataUri($firstData);
+        $this->assertCount(0, Storage::disk('public')->allFiles('students'));
+
+        $secondPath = tempnam(sys_get_temp_dir(), 'student-photo-');
+        $canvas = imagecreatetruecolor(640, 900);
+        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 220, 240, 255));
+        imagepng($canvas, $secondPath);
+        imagedestroy($canvas);
+        $secondFile = new UploadedFile($secondPath, 'second.png', 'image/png', null, true);
+
+        $second = $this->upload($secondFile)->assertOk()->json();
+        @unlink($secondPath);
+        $secondData = $this->student->fresh()->photo;
+        $this->assertNotSame($firstData, $secondData);
+        $this->assertSame($secondData, $second['photo_url']);
+        $this->assertCompressedDataUri($secondData);
+        $this->assertCount(0, Storage::disk('public')->allFiles('students'));
 
         $this->deleteJson('/api/admin/students/'.$this->student->id)->assertOk();
-        $this->assertCount(0, Storage::disk('public')->allFiles('students'));
+        $this->assertDatabaseMissing('students', ['id' => $this->student->id]);
+    }
+
+    public function test_replacing_legacy_disk_photo_deletes_the_old_file(): void
+    {
+        Storage::disk('public')->put('students/legacy-photo.jpg', 'old-bytes');
+        $this->student->update(['photo' => 'students/legacy-photo.jpg']);
+        $this->assertStringContainsString('/media/legacy-photo.jpg', StudentPhoto::url($this->student->fresh()->photo));
+
+        $this->upload(UploadedFile::fake()->image('new.jpg', 600, 600))->assertOk();
+        Storage::disk('public')->assertMissing('students/legacy-photo.jpg');
+        $this->assertCompressedDataUri($this->student->fresh()->photo);
     }
 
     public function test_invalid_uploads_preserve_the_current_photo(): void
@@ -65,7 +91,6 @@ class StudentPhotoTest extends TestCase
         ] as $file) {
             $this->upload($file)->assertUnprocessable()->assertJsonValidationErrors('photo');
             $this->assertSame($original, $this->student->fresh()->photo);
-            Storage::disk('public')->assertExists($original);
         }
     }
 
@@ -84,6 +109,5 @@ class StudentPhotoTest extends TestCase
         $this->post('/api/admin/students/'.$this->student->id.'/photo', [], ['Accept' => 'application/json'])
             ->assertOk()->assertJsonPath('id', $this->student->id)->assertJsonPath('photo_url', null);
         $this->assertNull($this->student->fresh()->photo);
-        $this->get('/media/missing-student-photo.jpg')->assertNotFound();
     }
 }
