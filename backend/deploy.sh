@@ -11,6 +11,9 @@ fi
 "$php_bin" -r 'if (!extension_loaded("fileinfo")) {
     fwrite(STDERR, "Enable the PHP Fileinfo extension before deploying; course image uploads require it.\n");
     exit(1);
+}
+if (!extension_loaded("gd")) {
+    fwrite(STDERR, "PHP GD is missing; student photos will be stored without resizing until GD is enabled.\n");
 }'
 if [[ ! -f .env ]]; then
     echo 'Create .env from .env.example with production settings before deployment.' >&2
@@ -41,11 +44,11 @@ if [[ -z "$composer_bin" ]]; then
     echo 'Composer is unavailable; ask hosting support for its path or upload production vendor dependencies.' >&2
     test -f vendor/autoload.php || exit 1
 else
-    mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data \
+    mkdir -p bootstrap/cache storage/app/public/courses storage/app/public/students storage/framework/cache/data \
         storage/framework/sessions storage/framework/views storage/logs
     "$php_bin" "$composer_bin" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-scripts
 fi
-mkdir -p bootstrap/cache storage/app/public/courses storage/framework/cache/data \
+mkdir -p bootstrap/cache storage/app/public/courses storage/app/public/students storage/framework/cache/data \
     storage/framework/sessions storage/framework/views storage/logs
 # Run Artisan directly because shared hosting disables Composer subprocesses.
 "$php_bin" artisan package:discover --no-interaction

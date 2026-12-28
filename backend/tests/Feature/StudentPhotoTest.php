@@ -75,4 +75,15 @@ class StudentPhotoTest extends TestCase
         $this->upload(UploadedFile::fake()->image('student.jpg', 400, 500))->assertUnauthorized();
         $this->assertNull($this->student->fresh()->photo);
     }
+
+    public function test_photo_is_optional_when_saving_a_student(): void
+    {
+        $this->putJson('/api/admin/students/'.$this->student->id, [
+            'full_name' => 'Photo Student', 'gender' => 'female', 'phone' => '03001234567',
+        ])->assertOk()->assertJsonPath('photo_url', null);
+        $this->post('/api/admin/students/'.$this->student->id.'/photo', [], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('id', $this->student->id)->assertJsonPath('photo_url', null);
+        $this->assertNull($this->student->fresh()->photo);
+        $this->get('/media/missing-student-photo.jpg')->assertNotFound();
+    }
 }
