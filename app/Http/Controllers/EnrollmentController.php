@@ -24,7 +24,6 @@ class EnrollmentController
             'email' => 'nullable|email|max:255', 'father_name' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255', 'address' => 'nullable|string|max:2000',
             'preferred_schedule' => 'nullable|string|max:255', 'start_date' => 'nullable|date_format:Y-m-d',
-            'notes' => 'nullable|string|max:2000',
             'status' => $admin ? ['required',Rule::in(['pending','enrolled','completed','cancelled'])] : 'prohibited',
         ]);
     }
