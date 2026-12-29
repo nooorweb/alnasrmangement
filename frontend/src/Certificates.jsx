@@ -80,7 +80,7 @@ async function downloadCertificateImage(certificate) {
     ctx.fillText(String(text), x, y, w * widthPct);
   };
 
-  drawCentered(certificate.certificate_number, 0.477, 0.22, 0.696, `700 ${Math.round(w * 0.018)}px sans-serif`);
+  drawCentered(certificate.certificate_number, 0.477, 0.22, 0.696, `700 ${Math.round(w * 0.015)}px sans-serif`);
   drawCentered(certificate.enrollment_reference, 0.477, 0.22, 0.648, `700 ${Math.round(w * 0.018)}px sans-serif`);
   drawCentered(certificateDate(certificate.issued_date), 0.402, 0.128, 0.174, `700 ${Math.round(w * 0.019)}px sans-serif`);
   drawCentered(certificate.student_name, 0.27, 0.294, 0.526, `600 ${Math.round(w * 0.026)}px sans-serif`);
@@ -114,10 +114,10 @@ async function downloadCertificateImage(certificate) {
 
   if (certificate.photo_url) {
     const photo = await loadCanvasImage(certificate.photo_url);
-    const photoW = w * 0.164;
+    const photoW = w * 0.13;
     const photoH = photoW * 5 / 4;
-    const photoX = w * 0.742;
-    const photoY = h * 0.236;
+    const photoX = w * 0.788;
+    const photoY = h * 0.268;
     ctx.fillStyle = '#fff';
     ctx.fillRect(photoX, photoY, photoW, photoH);
     ctx.drawImage(photo, photoX, photoY, photoW, photoH);
