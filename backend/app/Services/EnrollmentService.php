@@ -53,7 +53,7 @@ class EnrollmentService
             $values = [
                 'student_id' => $student->id, 'course_id' => $course->id,
                 'preferred_schedule' => $data['preferred_schedule'] ?? null, 'start_date' => $data['start_date'] ?? null,
-                'notes' => $data['notes'] ?? null, 'status' => $status,
+                'status' => $status,
             ];
             $firstEnrollment = $status === 'enrolled'
                 && (!$enrollment || $enrollment->status !== 'enrolled')

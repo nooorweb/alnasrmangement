@@ -46,15 +46,12 @@ class BillingService
             $hostel = $course->is_hostel ? HostelSetting::where('course_id',$course->id)->firstOrFail() : null;
             $enrollmentDiscount = Money::cents($enrollment->course_discount ?? '0') + Money::cents($enrollment->hostel_discount ?? '0');
             $discount = Money::decimal(Money::cents($data['discount'] ?? '0') + $enrollmentDiscount);
-            $note = $data['discount_note'] ?? null;
-            if ($note === null && $enrollmentDiscount > 0) $note = 'Enrollment discount';
             $fee = new Fee([
                 'enrollment_id' => $enrollment->id, 'billing_period' => $period, 'course_name' => $course->name,
                 'tuition_amount' => $tuition, 'admission_amount' => $enrollment->fees()->exists() ? '0' : ($enrollment->admission_rate ?? $course->admission_fee),
                 'food_amount' => $enrollment->food_rate ?? $hostel?->food_fee ?? '0',
                 'rent_amount' => $enrollment->rent_rate ?? $hostel?->rent_fee ?? '0',
                 'discount' => $discount,
-                'discount_note' => $note,
             ]);
             $fee->setRelation('payments',collect());
             $this->checkTotal($fee);
@@ -108,7 +105,7 @@ class BillingService
                 'course_name' => $locked->course_name, 'billing_period' => $locked->billing_period,
                 'tuition_amount' => $locked->tuition_amount, 'admission_amount' => $locked->admission_amount,
                 'food_amount' => $locked->food_amount, 'rent_amount' => $locked->rent_amount,
-                'discount' => $locked->discount, 'discount_note' => $locked->discount_note, 'total_amount' => $locked->total_amount,
+                'discount' => $locked->discount, 'total_amount' => $locked->total_amount,
                 'paid_to_date' => Money::decimal($paid), 'remaining' => Money::decimal(Money::cents($locked->total_amount) - $paid),
                 'received_by' => $admin->name,
             ];

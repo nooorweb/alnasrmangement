@@ -230,7 +230,7 @@ export function Enrollments(){
         <Field label="Initial amount paid now (Rs)" name="amount" type="number" min="0" max={preview?.total} step="0.01" value={paidNow} onChange={event=>setPaidNow(event.target.value)} errors={editor.errors}/>
         <Field label="Payment method" name="method" errors={editor.errors}><select name="method"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></Field>
       </>}
-      <Field label="Notes (optional)" name="notes" className="full-width" errors={editor.errors}><textarea name="notes" rows="3" defaultValue={editor.editing.notes || ''}/></Field><FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
+      <FormActions busy={editor.busy} cancel={()=>editor.setEditing(null)}/>
     </form>}
     {visibleEnrollments?<Table columns={['Student / reference','Course','Status','Actions']} rows={visibleEnrollments} empty="No enrolled or completed students yet." render={row=><tr key={row.id}><td><strong>{row.student.full_name}</strong><small>{row.reference}</small></td><td>{row.course.name}</td><td><span className={'badge '+(row.status==='enrolled'||row.status==='completed'?'active':'')}>{row.status}</span></td><td><div className="row-actions"><button onClick={()=>edit(row)}>Edit</button><button onClick={()=>{editor.setEditing(null);photo.setPhotoFile(null);setStudentEdit(row.student);}}>Edit student</button><button className="danger-text" onClick={()=>editor.remove(row)}>Delete</button></div></td></tr>}/>:!editor.records.error&&<Spinner/>}
   </>;
