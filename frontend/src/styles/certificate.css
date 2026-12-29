@@ -1,7 +1,7 @@
 .certificate-modal-header,.certificate-modal-actions,.certificate-modal-alert{max-width:680px;width:100%;margin:0 auto}
 .certificate-template-document{width:min(100%,680px);position:relative;flex:none;container-type:inline-size;overflow:hidden;aspect-ratio:1664/2356;padding:0;background:white;color:#000}
 .certificate-template-art{display:block;width:100%;height:auto}
-.certificate-template-photo{position:absolute;left:74.2%;top:23.6%;width:16.4%;aspect-ratio:4/5;object-fit:cover;background:#fff;border:1px solid #c9b27a}
+.certificate-template-photo{position:absolute;left:78.5%;top:26.2%;width:13.5%;aspect-ratio:4/5;object-fit:cover;background:#fff;border:1px solid #c9b27a}
 .certificate-template-number,.certificate-template-enrollment,.certificate-template-issue-date,.certificate-template-recipient>*{position:absolute;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;line-height:1.1;margin:0;font-size:1.8cqw;color:#000}
 .certificate-template-number,.certificate-template-enrollment{left:47.7%;width:22%}
 .certificate-template-number{bottom:69.6%}
