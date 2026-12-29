@@ -1,10 +1,10 @@
 .certificate-modal-header,.certificate-modal-actions,.certificate-modal-alert{max-width:680px;width:100%;margin:0 auto}
 .certificate-template-document{width:min(100%,680px);position:relative;flex:none;container-type:inline-size;overflow:hidden;aspect-ratio:1664/2356;padding:0;background:white;color:#000}
 .certificate-template-art{display:block;width:100%;height:auto}
-.certificate-template-photo{position:absolute;left:78.5%;top:26.2%;width:13.5%;aspect-ratio:4/5;object-fit:cover;background:#fff;border:1px solid #c9b27a}
+.certificate-template-photo{position:absolute;left:78.8%;top:26.8%;width:13%;aspect-ratio:4/5;object-fit:cover;background:#fff;border:1px solid #c9b27a}
 .certificate-template-number,.certificate-template-enrollment,.certificate-template-issue-date,.certificate-template-recipient>*{position:absolute;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;line-height:1.1;margin:0;font-size:1.8cqw;color:#000}
 .certificate-template-number,.certificate-template-enrollment{left:47.7%;width:22%}
-.certificate-template-number{bottom:69.6%}
+.certificate-template-number{bottom:69.6%;font-size:1.5cqw}
 .certificate-template-enrollment{bottom:64.8%}
 .certificate-template-issue-date{left:40.2%;bottom:17.4%;width:12.8%;font-size:1.9cqw}
 .certificate-template-recipient h2,.certificate-template-recipient p{bottom:52.6%;font-size:2.6cqw;font-weight:600}
